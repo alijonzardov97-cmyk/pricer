@@ -68,12 +68,12 @@ object Nbt {
     /** Загрузка с сайта НБТ. Бросает исключение при сетевой ошибке. */
     fun fetch(client: OkHttpClient = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build()): NbtResult? {
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-        val now = java.util.Date()
-        val days = listOf(now, java.util.Date(now.time - 86_400_000L)).map { fmt.format(it) }
+        val now = System.currentTimeMillis()
+        val dayMs = 86_400_000L
         val urls = ArrayList<String>()
-        for (f in listOf("json", "xml", "csv")) urls.add("https://nbt.tj/en/kurs/export_$f.php?date=${days[0]}")
+        for (shift in listOf(0L, 1L, -1L, -2L)) urls.add("https://nbt.tj/en/kurs/export_json.php?date=${fmt.format(java.util.Date(now + shift * dayMs))}")
+        urls.add("https://nbt.tj/en/kurs/export_xml.php?date=${fmt.format(java.util.Date(now))}")
         urls.add(URL)
-        urls.add("https://nbt.tj/en/kurs/export_json.php?date=${days[1]}")
         val errors = ArrayList<String>()
         for (u in urls) {
             try {
@@ -82,15 +82,17 @@ object Nbt {
                     .header("Accept-Language", "en,ru;q=0.8").build()
                 client.newCall(req).execute().use { resp ->
                     val body = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) { errors.add("${u.substringAfterLast('/').take(30)}: код ${resp.code}"); return@use }
+                    if (!resp.isSuccessful) { errors.add("${u.substringAfter("date=", u.substringAfterLast('/')).take(12)}: код ${resp.code}"); return@use }
                     val r = parse(body) ?: parseLoose(body)
                     if (r != null) return r
-                    val head = Jsoup.parse(body).text().take(70)
-                    errors.add("${u.substringAfterLast('/').take(30)}: нет курсов, ${body.length} зн., «$head»")
+                    val flat = body.replace(Regex("\\s+"), " ")
+                    val i = flat.indexOf("\"840\"").let { if (it < 0) flat.indexOf("840") else it }
+                    val snip = if (i >= 0) flat.substring(maxOf(0, i - 40), minOf(flat.length, i + 130)) else flat.take(70)
+                    errors.add("${u.substringAfter("date=", u.substringAfterLast('/')).take(12)}: нет курсов «$snip»")
                 }
-            } catch (e: Exception) { errors.add("${u.substringAfterLast('/').take(30)}: ${e.message ?: e.javaClass.simpleName}") }
+            } catch (e: Exception) { errors.add("${u.substringAfter("date=", u.substringAfterLast('/')).take(12)}: ${(e.message ?: e.javaClass.simpleName).take(50)}") }
         }
-        val last = errors.take(3).joinToString(" | ")
+        val last = errors.take(4).joinToString(" | ")
         throw IllegalStateException(last)
     }
 }
