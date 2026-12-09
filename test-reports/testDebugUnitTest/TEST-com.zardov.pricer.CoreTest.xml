@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.zardov.pricer.CoreTest" tests="26" skipped="0" failures="0" errors="0" timestamp="2026-12-09T23:57:54" hostname="runnervmr193z" time="0.48">
+  <properties/>
+  <testcase name="nbtParseRealLayout" classname="com.zardov.pricer.CoreTest" time="0.077"/>
+  <testcase name="noUnitIsDoubtful" classname="com.zardov.pricer.CoreTest" time="0.016"/>
+  <testcase name="nbtLoose" classname="com.zardov.pricer.CoreTest" time="0.011"/>
+  <testcase name="nbtParse" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="wholeCoilByQty" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="freeSearchParse" classname="com.zardov.pricer.CoreTest" time="0.296"/>
+  <testcase name="perCoil" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="xlsxReplyParsing" classname="com.zardov.pricer.CoreTest" time="0.007"/>
+  <testcase name="searchParse" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="sitePrice" classname="com.zardov.pricer.CoreTest" time="0.004"/>
+  <testcase name="xlsxRoundTrip" classname="com.zardov.pricer.CoreTest" time="0.036"/>
+  <testcase name="keys" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="perKm" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="formatting" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="parseTextLines" classname="com.zardov.pricer.CoreTest" time="0.003"/>
+  <testcase name="letterContainsRfqTag" classname="com.zardov.pricer.CoreTest" time="0.012"/>
+  <testcase name="vatDetect" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="siteInfo" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="unitFromColumn" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="quotedLetterIsIgnored" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="unitFromHeader" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="implausibleStaysDoubtful" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="ratesConvert" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="perMeterSlash" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="vatConvert" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="nbtRealJson" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
