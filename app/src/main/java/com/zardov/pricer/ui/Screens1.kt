@@ -91,6 +91,10 @@ fun SearchScreen(vm: AppVm) {
                 c.optMin?.let { Chip("от $it м", C.cyan, C.grayBg) }
             }
             Spacer(Modifier.height(4.dp))
+            if (c.price != null) {
+                Num("на сайте: от " + money(vm, c.price), color = C.lime, size = 13)
+                Muted("«" + c.priceNote + "» (может быть розничной)", size = 11)
+            } else Muted("цена на сайте не найдена", size = 12)
             if (c.email.isBlank()) Muted("почта не найдена на сайте", size = 13)
             else Num(c.email, size = 13)
             if (c.email.isNotBlank()) PBtn("Добавить в поставщики", { vm.addCandidate(c) })

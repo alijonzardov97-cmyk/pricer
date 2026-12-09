@@ -21,7 +21,9 @@ data class Candidate(
     val email: String,
     val score: Int,
     val optMin: Int?,
-    val note: String
+    val note: String,
+    val price: Double? = null,       // руб/м, найдено на сайте
+    val priceNote: String = ""
 )
 
 /** Поиск через Yandex Search API v2 и разбор сайтов поставщиков. Сетевые вызовы блокирующие: звать из IO. */
@@ -182,7 +184,29 @@ object Search {
     }
 
     /** Разбирает сайт: главная и страница контактов. */
-    fun inspect(hit: Hit): Candidate? {
+    /** Цена за метр на сайте: рядом с названием позиции, иначе любая цена с понятной единицей. Берётся минимальная. */
+    fun sitePrice(text: String, itemKey: String?): Pair<Double, String>? {
+        val flat = text.replace('\u00a0', ' ').replace(Regex("\\s+"), " ")
+        val segs = ArrayList<String>()
+        if (itemKey != null) {
+            val rx = Regex(Regex.escape(itemKey).replace("x", "[xх×]"), RegexOption.IGNORE_CASE)
+            for (m in rx.findAll(flat)) segs.add(flat.substring(m.range.first, minOf(flat.length, m.range.last + 110)))
+        }
+        if (segs.isEmpty()) {
+            for (m in Regex("(?:₽|руб)").findAll(flat)) segs.add(flat.substring(maxOf(0, m.range.first - 40), minOf(flat.length, m.range.last + 30)))
+        }
+        var best: Pair<Double, String>? = null
+        for (s in segs.take(60)) {
+            if (!Regex("₽|руб|р\\.|р/").containsMatchIn(s.lowercase())) continue
+            val pm = try { Units.toPerMeter(s, qty = 1000.0) } catch (e: Exception) { continue }
+            val v = pm.perM ?: continue
+            if (!pm.confident || v < 3.0 || v > 60000.0) continue
+            if (best == null || v < best.first) best = v to s.take(90)
+        }
+        return best
+    }
+
+    fun inspect(hit: Hit, itemKey: String? = null): Candidate? {
         val first = pageText(hit.url) ?: return null
         val html = StringBuilder(first.first)
         val doc = Jsoup.parse(first.first, hit.url)
@@ -201,6 +225,7 @@ object Search {
             append(hit.url)
             if (thr != null) append(" · опт от $thr м")
         }
-        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, email, score, thr, note)
+        val sp = sitePrice(text, itemKey)
+        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, email, score, thr, note, sp?.first, sp?.second.orEmpty())
     }
 }

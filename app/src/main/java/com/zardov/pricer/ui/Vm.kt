@@ -123,6 +123,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         searching = true; searchStatus = if (useKey) "Ищу через Яндекс…" else "Ищу без ключа (DuckDuckGo)…"
         viewModelScope.launch {
             try {
+                val itemKey = com.zardov.pricer.core.Keys.norm(query)
                 val known = suppliers.value.map { it.email }.toSet()
                 val seen = found.map { it.domain }.toMutableSet()
                 var checked = 0
@@ -134,7 +135,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                             if (!seen.add(h.domain)) continue
                             checked++
                             searchStatus = "Проверяю сайты: $checked (${h.domain})"
-                            val c = Search.inspect(h) ?: continue
+                            val c = Search.inspect(h, itemKey) ?: continue
                             if (c.email.isNotBlank() && c.email in known) continue
                             withContext(Dispatchers.Main) { found.add(c) }
                         }

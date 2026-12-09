@@ -185,6 +185,12 @@ class CoreTest {
         assertEquals("kabel-opt.ru", h[0].domain)
     }
 
+    @Test fun sitePrice() {
+        val p = Search.sitePrice("Кабель КГ 4х10 цена 905 руб/м, в наличии. ВВГ 3х2.5 — 60 руб/м", "КГ 4x10")
+        assertNotNull(p)
+        assertEquals(905.0, p!!.first, 0.01)
+    }
+
     @Test fun searchParse() {
         val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
         val h = Search.parseResults(xml)
