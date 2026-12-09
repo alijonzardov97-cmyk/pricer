@@ -189,8 +189,9 @@ object Search {
         val flat = text.replace('\u00a0', ' ').replace(Regex("\\s+"), " ")
         val segs = ArrayList<String>()
         if (itemKey != null) {
-            val rx = Regex(Regex.escape(itemKey).replace("x", "[xх×]"), RegexOption.IGNORE_CASE)
-            for (m in rx.findAll(flat)) segs.add(flat.substring(m.range.first, minOf(flat.length, m.range.last + 110)))
+            val pat = itemKey.map { c -> when { c == 'x' -> "[xх×]"; c == ' ' -> "\\s*"; c.isLetterOrDigit() -> c.toString(); else -> "\\" + c } }.joinToString("")
+            val rx = Regex(pat, RegexOption.IGNORE_CASE)
+            for (m in rx.findAll(flat)) segs.add(flat.substring(m.range.last + 1, minOf(flat.length, m.range.last + 111)))
         }
         if (segs.isEmpty()) {
             for (m in Regex("(?:₽|руб)").findAll(flat)) segs.add(flat.substring(maxOf(0, m.range.first - 40), minOf(flat.length, m.range.last + 30)))
