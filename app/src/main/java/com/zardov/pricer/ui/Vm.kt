@@ -187,6 +187,23 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
         return out
     }
+
+    // ---------- позиции ----------
+    fun addItem(name: String, qty: Int) = viewModelScope.launch {
+        val n = name.trim()
+        if (n.isBlank()) return@launch
+        val key = com.zardov.pricer.core.Keys.norm(n) ?: n.lowercase()
+        db.items().insert(com.zardov.pricer.data.Item(name = n, key = key, qty = qty.coerceAtLeast(1)))
+    }
+    fun deleteItem(id: Long) = viewModelScope.launch { db.items().delete(id) }
+    fun setItemQty(id: Long, qty: Int) = viewModelScope.launch { db.items().setQty(id, qty.coerceAtLeast(1)) }
+
+    // ---------- тестовое письмо себе ----------
+    fun testToSelf() = viewModelScope.launch {
+        busy = true; status = "Отправляю тестовое письмо…"
+        status = repo.sendTestToSelf()
+        busy = false
+    }
 }
 
 data class SiteOffer(val name: String, val url: String, val price: Double, val note: String, val itemKey: String)

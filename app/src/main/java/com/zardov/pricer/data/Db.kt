@@ -127,6 +127,15 @@ interface ItemDao {
 
     @Query("SELECT * FROM items WHERE `key` = :key LIMIT 1")
     suspend fun byKey(key: String): Item?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(item: Item): Long
+
+    @Query("DELETE FROM items WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE items SET qty = :qty WHERE id = :id")
+    suspend fun setQty(id: Long, qty: Int)
 }
 
 @Dao

@@ -86,6 +86,21 @@ class Repo(private val ctx: Context) {
         }
     }
 
+    /** Тестовое письмо на собственный адрес: проверка отправки без риска для поставщиков. */
+    suspend fun sendTestToSelf(): String = withContext(Dispatchers.IO) {
+        val s = settings
+        if (s.mailAddress.isBlank() || s.mailPassword.isBlank()) return@withContext "Сначала укажите адрес почты и пароль приложения."
+        try {
+            val items = db.items().allOnce()
+            val letter = LetterBuilder.list(0, s.letterData("RU"), items.size)
+            val att = if (s.attachXlsx) Attachment("zapros_cen.xlsx", Xlsx.write(LetterBuilder.xlsxRows(items.map { it.name to it.qty }))) else null
+            MailClient(s).send(s.mailAddress, "ТЕСТ " + letter.subject, letter.body, att)
+            "Тестовое письмо отправлено на ${s.mailAddress}. Проверьте входящие и «Спам»."
+        } catch (e: Exception) {
+            "Не удалось отправить: ${e.message ?: e.javaClass.simpleName}"
+        }
+    }
+
     suspend fun hasMoreToSend(): Boolean = withContext(Dispatchers.IO) { db.suppliers().unsent().isNotEmpty() }
 
     // ---------- ответы ----------

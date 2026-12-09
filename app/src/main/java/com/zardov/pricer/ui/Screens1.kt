@@ -59,6 +59,13 @@ fun HomeScreen(vm: AppVm) {
         Body("Нужно проверить цен: $doubt", color = C.amber)
         Muted("Неясные единицы или НДС. Откройте запросы и подтвердите вручную.")
     }
+    val bests = groups.filter { it.best != null }.take(5)
+    if (bests.isNotEmpty()) {
+        H("Лучшие цены сейчас")
+        PCard {
+            bests.forEach { g -> Line(g.itemName + " · " + g.best!!.row.supplierName, money(vm, g.best!!.perM)) }
+        }
+    }
     PBtn("Запросы поставщикам", { vm.go("requests") })
     PBtn("Поставщики", { vm.go("suppliers") }, primary = false)
 }
@@ -190,6 +197,7 @@ private fun Text2(t: String, m: Modifier, color: androidx.compose.ui.graphics.Co
 fun MoreScreen(vm: AppVm) {
     H("Ещё")
     listOf(
+        "Позиции для запросов" to "items",
         "Профиль и письмо" to "profile",
         "Карточки ИП" to "ipcards",
         "Почта и рассылка" to "mail",
@@ -214,9 +222,10 @@ fun SuppliersScreen(vm: AppVm) {
         Seg(listOf("Россия", "Другая страна"), if (ru) 0 else 1, { ru = it == 0 })
         PBtn("Добавить", { vm.addSupplier(name, email, if (ru) "RU" else "OTHER"); name = ""; email = "" })
     }
-    sup.forEach { s ->
+    sup.sortedByDescending { it.optScore }.forEach { s ->
         PCard {
             Body(s.name)
+            if (s.optScore >= 0) Chip("опт: ${s.optScore}/6", if (s.optScore >= 3) C.lime else C.muted, if (s.optScore >= 3) C.limeBg else C.grayBg)
             Muted(s.email + "  ·  " + if (s.country == "RU") "Россия" else "другая страна")
             s.sitePrice?.let { Num("на сайте: от " + money(vm, it), color = C.lime, size = 13) }
             if (s.site.isNotBlank()) {

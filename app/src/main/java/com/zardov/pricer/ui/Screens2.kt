@@ -94,6 +94,8 @@ fun MailScreen(vm: AppVm) {
         SField("Имя отправителя", { s.fromName }, { s.fromName = it })
         Muted("Нужен отдельный ящик для рассылки и пароль приложения из настроек почты (не основной пароль).")
     }
+    PBtn(if (vm.busy) "Подождите…" else "Отправить тестовое письмо себе", { if (!vm.busy) vm.testToSelf() }, primary = false)
+    if (vm.status.isNotBlank()) Muted(vm.status, size = 13)
     H("Лимиты")
     PCard {
         SField("Писем в сутки", { s.dailyLimit.toString() }, { s.dailyLimit = it.toIntOrNull()?.coerceIn(1, 200) ?: 15 }, KeyboardType.Number)
@@ -106,6 +108,31 @@ fun MailScreen(vm: AppVm) {
             auto = it; s.autoCheck = it
             com.zardov.pricer.work.MailWork.schedule(vm.getApplication(), it)
         })
+    }
+}
+
+@Composable
+fun ItemsScreen(vm: AppVm) {
+    val items by vm.items.collectAsState()
+    var name by remember { mutableStateOf("") }
+    var qty by remember { mutableStateOf("1000") }
+    H("Позиции для запросов")
+    PCard {
+        PField("Название (например, КГ 4х10)", name, { name = it })
+        PField("Количество, м", qty, { qty = it }, keyboard = KeyboardType.Number)
+        PBtn("Добавить позицию", { vm.addItem(name, qty.toIntOrNull() ?: 1000); name = "" })
+        Muted("Разбор цен из текста писем лучше всего работает для кабелей КГ, ПВС, ПуГВ. Для других товаров цены можно подтверждать вручную.", size = 11)
+    }
+    items.forEach { it2 ->
+        PCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Body(it2.name)
+                    Muted("${it2.qty} м")
+                }
+                Text("Удалить", color = C.pink, fontSize = 13.sp, modifier = Modifier.clickable { vm.deleteItem(it2.id) }.padding(8.dp))
+            }
+        }
     }
 }
 
@@ -224,6 +251,7 @@ fun AppRoot() {
                 "requests" -> RequestsScreen(vm)
                 "rfq" -> RfqScreen(vm, r.arg)
                 "answer" -> AnswerScreen(vm, r.arg)
+                "items" -> ItemsScreen(vm)
                 "profile" -> ProfileScreen(vm)
                 "ipcards" -> IpCardsScreen(vm)
                 "mail" -> MailScreen(vm)
