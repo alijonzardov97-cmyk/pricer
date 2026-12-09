@@ -52,14 +52,14 @@ jobs:
           grep -E "FAILED|AssertionError|expected" -B2 -A6 test.log | head -n 300 > /tmp/out/test-errors.txt 2>/dev/null
           mkdir -p /tmp/out/test-reports
           cp -r app/build/test-results/testDebugUnitTest /tmp/out/test-reports/ 2>/dev/null
+          rm -rf /tmp/logrepo && mkdir /tmp/logrepo && cp -r /tmp/out/. /tmp/logrepo/
+          cd /tmp/logrepo
+          git init -q -b build-logs
           git config user.name "build-bot"
           git config user.email "build-bot@users.noreply.github.com"
-          git checkout --orphan build-logs
-          git rm -rf . > /dev/null 2>&1
-          cp -r /tmp/out/. .
-          git add STATUS.txt build.log test.log build-errors.txt test-errors.txt test-reports
-          git commit -m "logs run ${{ github.run_number }}" > /dev/null
-          git push -f origin build-logs
+          git add -A
+          git commit -q -m "logs run ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" build-logs
 
       - name: Fail if tests or build failed
         if: steps.tests.outcome == 'failure' || steps.build.outcome == 'failure'
