@@ -178,6 +178,13 @@ class CoreTest {
         assertEquals(9.2912, r.usdTjs, 1e-6); assertEquals(0.1168, r.rubTjs, 1e-6)
     }
 
+    @Test fun freeSearchParse() {
+        val html = "<div class=\"result\"><h2><a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fkabel-opt.ru%2Fcatalog&rut=x\">Кабель оптом</a></h2><a class=\"result__snippet\">Склад</a></div>"
+        val h = Search.parseFree(html)
+        assertEquals(1, h.size)
+        assertEquals("kabel-opt.ru", h[0].domain)
+    }
+
     @Test fun searchParse() {
         val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
         val h = Search.parseResults(xml)

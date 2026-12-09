@@ -60,7 +60,12 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun quotesFor(rfqId: Long): Flow<List<QuoteRow>> = db.quotes().rowsForRfq(rfqId)
 
-    init { refreshRates(false) }
+    init {
+        viewModelScope.launch {
+            rates = repo.loadRates(false)
+            rates = repo.loadRates(true)
+        }
+    }
 
     fun refreshRates(net: Boolean) = viewModelScope.launch {
         if (net) rates = Rates(rates.usdTjs, rates.rubTjs, "Обновляю с сайта НБТ, до 40 секунд…")
@@ -114,10 +119,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun runSearch(query: String, pages: Int) {
         if (searching) return
-        if (s.searchKey.isBlank() || s.searchFolder.isBlank()) {
-            searchStatus = "Укажите ключ API и идентификатор каталога: Ещё → Ключи."; return
-        }
-        searching = true; searchStatus = "Ищу…"
+        val useKey = s.searchKey.isNotBlank() && s.searchFolder.isNotBlank()
+        searching = true; searchStatus = if (useKey) "Ищу через Яндекс…" else "Ищу без ключа (DuckDuckGo)…"
         viewModelScope.launch {
             try {
                 val known = suppliers.value.map { it.email }.toSet()
@@ -125,7 +128,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 var checked = 0
                 withContext(Dispatchers.IO) {
                     for (page in 0 until pages) {
-                        val hits = Search.web(s.searchKey, s.searchFolder, query, page)
+                        val hits = (if (useKey) Search.web(s.searchKey, s.searchFolder, query, page) else Search.free(query, page))
                             .filter { !Search.skipped(it.domain) && it.domain.isNotBlank() }
                         for (h in hits) {
                             if (!seen.add(h.domain)) continue

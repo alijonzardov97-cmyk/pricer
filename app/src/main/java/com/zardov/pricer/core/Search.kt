@@ -73,6 +73,35 @@ object Search {
         }
     }
 
+    /** Поиск без ключа: HTML-версия DuckDuckGo. Для проб; может отказать при частых запросах. */
+    fun free(query: String, page: Int = 0): List<Hit> {
+        val url = "https://html.duckduckgo.com/html/?kl=ru-ru&q=" + java.net.URLEncoder.encode(query, "UTF-8") + (if (page > 0) "&s=${page * 30}" else "")
+        val req = Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            .header("Accept-Language", "ru,en;q=0.8").build()
+        client.newCall(req).execute().use { resp ->
+            val html = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw IllegalStateException("поиск без ключа ответил кодом ${resp.code}")
+            val hits = parseFree(html)
+            if (hits.isEmpty()) throw IllegalStateException("поиск без ключа ничего не вернул (возможно, временная блокировка); добавьте ключ Яндекса или повторите позже")
+            return hits
+        }
+    }
+
+    fun parseFree(html: String): List<Hit> {
+        val doc = Jsoup.parse(html)
+        return doc.select("a.result__a").mapNotNull { a ->
+            var href = a.attr("href")
+            if (href.startsWith("//")) href = "https:$href"
+            val real = Regex("[?&]uddg=([^&]+)").find(href)?.groupValues?.get(1)?.let {
+                try { java.net.URLDecoder.decode(it, "UTF-8") } catch (e: Exception) { null }
+            } ?: href
+            if (!real.startsWith("http")) return@mapNotNull null
+            val snippet = a.parent()?.parent()?.selectFirst(".result__snippet")?.text().orEmpty()
+            Hit(real, domainOf(real), a.text().trim(), snippet.take(300))
+        }
+    }
+
     fun parseResults(xml: String): List<Hit> {
         val doc = Jsoup.parse(xml, "", Parser.xmlParser())
         return doc.select("doc").mapNotNull { d ->

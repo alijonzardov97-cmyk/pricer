@@ -78,6 +78,7 @@ fun SearchScreen(vm: AppVm) {
         Muted("Страниц выдачи")
         Seg(listOf("1", "2", "3"), pages - 1, { pages = it + 1 })
         PBtn(if (vm.searching) "Идёт поиск…" else "Найти", { vm.runSearch(query, pages) })
+        if (vm.s.searchKey.isBlank()) Muted("Ключ Яндекса не указан: поиск идёт без ключа, он менее надёжен.")
         if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
     }
     vm.found.sortedByDescending { it.score }.forEach { c ->
