@@ -205,8 +205,9 @@ object Search {
             val rx = Regex(pat, RegexOption.IGNORE_CASE)
             var best: Pair<Double, String>? = null
             for (m in rx.findAll(flat).take(40)) {
-                val seg = flat.substring(maxOf(0, m.range.first - 30), minOf(flat.length, m.range.last + 120))
-                for (p in metrePrices(seg)) if (best == null || p.first < best.first) best = p
+                val seg = flat.substring(m.range.last + 1, minOf(flat.length, m.range.last + 90))
+                val first = metrePrices(seg).firstOrNull() ?: continue
+                if (best == null || first.first < best.first) best = first
             }
             if (best != null) return best
         }
