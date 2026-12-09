@@ -151,4 +151,20 @@ class CoreTest {
         assertEquals(9.4321, r.usdTjs, 1e-6)
         assertEquals(0.12, r.rubTjs, 1e-6)
     }
+
+    @Test fun searchParse() {
+        val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
+        val h = Search.parseResults(xml)
+        assertEquals(1, h.size)
+        assertEquals("kabel-opt.ru", h[0].domain)
+        assertEquals("Кабель оптом", h[0].title)
+    }
+
+    @Test fun siteInfo() {
+        assertEquals(1000, Search.optThreshold("Оптовые цены на кабель при заказе от 1 000 м со склада"))
+        assertNull(Search.optThreshold("Купить кабель от 50 м в розницу"))
+        assertEquals("sales@kabel-opt.ru", Search.findEmails("пишите info@gmail.com или sales@kabel-opt.ru", "kabel-opt.ru")[0])
+        assertTrue(Search.optScore("Продаём оптом, прайс, ндс, со склада") >= 4)
+        assertTrue(Search.skipped("www.avito.ru"))
+    }
 }

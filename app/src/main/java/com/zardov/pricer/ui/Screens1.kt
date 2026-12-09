@@ -57,13 +57,45 @@ fun HomeScreen(vm: AppVm) {
 
 @Composable
 fun SearchScreen(vm: AppVm) {
+    val items by vm.items.collectAsState()
+    var query by remember { mutableStateOf("кабель оптом со склада") }
+    var pages by remember { mutableStateOf(1) }
+    var menu by remember { mutableStateOf(false) }
     H("Поиск поставщиков")
     PCard {
-        Body("Автопоиск появится на следующем этапе.")
-        Spacer(Modifier.height(6.dp))
-        Muted("Сейчас поставщиков можно добавить вручную: «Главная → Поставщики». Для автопоиска понадобится ключ поиска (Ещё → Ключи).")
+        PField("Что искать", query, { query = it })
+        androidx.compose.foundation.layout.Box {
+            PBtn("Подставить позицию из списка", { menu = true }, primary = false)
+            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                items.forEach { it2 ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { androidx.compose.material3.Text(it2.name) },
+                        onClick = { query = "купить ${it2.name} оптом"; menu = false }
+                    )
+                }
+            }
+        }
+        Muted("Страниц выдачи")
+        Seg(listOf("1", "2", "3"), pages - 1, { pages = it + 1 })
+        PBtn(if (vm.searching) "Идёт поиск…" else "Найти", { vm.runSearch(query, pages) })
+        if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
     }
-    PBtn("Добавить поставщика вручную", { vm.go("suppliers") })
+    vm.found.sortedByDescending { it.score }.forEach { c ->
+        PCard {
+            Body(c.title.take(70))
+            Muted(c.domain)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("опт: ${c.score}/6", if (c.score >= 3) C.lime else C.muted, if (c.score >= 3) C.limeBg else C.grayBg)
+                c.optMin?.let { Chip("от $it м", C.cyan, C.grayBg) }
+            }
+            Spacer(Modifier.height(4.dp))
+            if (c.email.isBlank()) Muted("почта не найдена на сайте", size = 13)
+            else Num(c.email, size = 13)
+            if (c.email.isNotBlank()) PBtn("Добавить в поставщики", { vm.addCandidate(c) })
+            PBtn("Убрать", { vm.dropCandidate(c) }, primary = false)
+        }
+    }
 }
 
 @Composable

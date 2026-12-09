@@ -3,12 +3,17 @@ package com.zardov.pricer.ui
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zardov.pricer.PricerApp
 import com.zardov.pricer.core.Currency
 import com.zardov.pricer.core.Rates
+import com.zardov.pricer.core.Candidate
+import com.zardov.pricer.core.Search
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.zardov.pricer.data.*
 import com.zardov.pricer.work.SendWork
 import kotlinx.coroutines.flow.*
@@ -99,4 +104,50 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun deleteQuote(id: Long) = viewModelScope.launch { db.quotes().delete(id) }
 
     suspend fun quote(id: Long) = db.quotes().rowById(id)
+
+    // ---------- автопоиск ----------
+    val found = mutableStateListOf<Candidate>()
+    var searchStatus by mutableStateOf("")
+    var searching by mutableStateOf(false)
+
+    fun runSearch(query: String, pages: Int) {
+        if (searching) return
+        if (s.searchKey.isBlank() || s.searchFolder.isBlank()) {
+            searchStatus = "Укажите ключ API и идентификатор каталога: Ещё → Ключи."; return
+        }
+        searching = true; searchStatus = "Ищу…"
+        viewModelScope.launch {
+            try {
+                val known = suppliers.value.map { it.email }.toSet()
+                val seen = found.map { it.domain }.toMutableSet()
+                var checked = 0
+                withContext(Dispatchers.IO) {
+                    for (page in 0 until pages) {
+                        val hits = Search.web(s.searchKey, s.searchFolder, query, page)
+                            .filter { !Search.skipped(it.domain) && it.domain.isNotBlank() }
+                        for (h in hits) {
+                            if (!seen.add(h.domain)) continue
+                            checked++
+                            searchStatus = "Проверяю сайты: $checked (${h.domain})"
+                            val c = Search.inspect(h) ?: continue
+                            if (c.email.isNotBlank() && c.email in known) continue
+                            withContext(Dispatchers.Main) { found.add(c) }
+                        }
+                    }
+                }
+                searchStatus = "Готово. Проверено сайтов: $checked, кандидатов в списке: ${found.size}"
+            } catch (e: Exception) {
+                searchStatus = "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
+            }
+            searching = false
+        }
+    }
+
+    fun addCandidate(c: Candidate) = viewModelScope.launch {
+        if (c.email.isBlank()) return@launch
+        db.suppliers().insert(Supplier(name = c.title.take(80), email = c.email, country = "RU", notes = c.note, optScore = c.score))
+        found.remove(c)
+    }
+
+    fun dropCandidate(c: Candidate) { found.remove(c) }
 }

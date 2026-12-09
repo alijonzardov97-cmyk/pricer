@@ -1,0 +1,177 @@
+package com.zardov.pricer.core
+
+import android.util.Base64
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
+import java.net.URI
+import java.util.concurrent.TimeUnit
+
+data class Hit(val url: String, val domain: String, val title: String, val snippet: String)
+
+/** Кандидат в поставщики: сайт, найденная почта, оценка «опта» и порог опта с сайта. */
+data class Candidate(
+    val domain: String,
+    val title: String,
+    val url: String,
+    val email: String,
+    val score: Int,
+    val optMin: Int?,
+    val note: String
+)
+
+/** Поиск через Yandex Search API v2 и разбор сайтов поставщиков. Сетевые вызовы блокирующие: звать из IO. */
+object Search {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    /** Сайты, которые не поставщики: площадки, соцсети, справочники. */
+    private val skipDomains = listOf(
+        "yandex.", "ya.ru", "avito.", "ozon.", "wildberries.", "aliexpress.", "youtube.", "vk.com", "wikipedia.",
+        "dzen.", "pulscen.", "tiu.ru", "market.yandex", "2gis.", "yell.ru", "otzovik.", "irecommend.", "drive2.",
+        "habr.", "t.me", "ok.ru", "instagram.", "facebook.", "hh.ru", "rusprofile.", "list-org.", "zakupki.", "sbis."
+    )
+
+    fun skipped(domain: String): Boolean = skipDomains.any { domain.contains(it) }
+
+    // ---------- поиск ----------
+
+    fun searchBody(query: String, folder: String, page: Int): String =
+        JSONObject().apply {
+            put("query", JSONObject().apply {
+                put("searchType", "SEARCH_TYPE_RU")
+                put("queryText", query)
+                put("page", page.toString())
+            })
+            put("folderId", folder)
+            put("responseFormat", "FORMAT_XML")
+        }.toString()
+
+    /** Возвращает список найденных страниц или бросает исключение с понятным текстом. */
+    fun web(key: String, folder: String, query: String, page: Int = 0): List<Hit> {
+        val req = Request.Builder()
+            .url("https://searchapi.api.cloud.yandex.net/v2/web/search")
+            .header("Authorization", "Api-Key $key")
+            .post(searchBody(query, folder, page).toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (resp.code == 401 || resp.code == 403) throw IllegalStateException("ключ или права не подходят (код ${resp.code})")
+            if (!resp.isSuccessful) throw IllegalStateException("поиск ответил кодом ${resp.code}: ${text.take(150)}")
+            val raw = JSONObject(text).optString("rawData")
+            if (raw.isBlank()) return emptyList()
+            val xml = String(Base64.decode(raw, Base64.DEFAULT), Charsets.UTF_8)
+            return parseResults(xml)
+        }
+    }
+
+    fun parseResults(xml: String): List<Hit> {
+        val doc = Jsoup.parse(xml, "", Parser.xmlParser())
+        return doc.select("doc").mapNotNull { d ->
+            val url = d.selectFirst("url")?.text()?.trim().orEmpty()
+            if (url.isBlank()) return@mapNotNull null
+            val domain = domainOf(url)
+            Hit(
+                url, domain,
+                d.selectFirst("title")?.text()?.trim().orEmpty(),
+                d.select("passage").joinToString(" ") { it.text() }.take(300)
+            )
+        }
+    }
+
+    fun domainOf(url: String): String = try {
+        (URI(url).host ?: "").lowercase().removePrefix("www.")
+    } catch (e: Exception) { "" }
+
+    // ---------- разбор сайта ----------
+
+    private val emailRe = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}")
+    private val junkEmail = listOf("example.", "sentry", "wixpress", "domain.", "email.com", "yourmail", "mysite", "test@")
+    private val goodPrefix = listOf("opt", "sales", "zakaz", "order", "market", "info", "mail", "office", "kabel", "snab")
+
+    fun pageText(url: String): Pair<String, String>? {
+        return try {
+            val req = Request.Builder().url(url)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val ct = resp.header("Content-Type").orEmpty()
+                if (ct.isNotEmpty() && !ct.contains("html", true)) return null
+                val html = resp.body?.string().orEmpty().take(400_000)
+                html to url
+            }
+        } catch (e: Exception) { null }
+    }
+
+    fun findEmails(text: String, domain: String): List<String> {
+        val all = emailRe.findAll(text).map { it.value.lowercase().trimEnd('.') }
+            .filter { e -> junkEmail.none { e.contains(it) } && !e.matches(Regex(".*\\.(png|jpg|jpeg|gif|webp|svg)$")) }
+            .distinct().toList()
+        fun rank(e: String): Int {
+            var r = 0
+            if (e.substringAfter('@').removePrefix("www.").let { domain.endsWith(it) || it.endsWith(domain) }) r -= 10
+            val pre = e.substringBefore('@')
+            val gi = goodPrefix.indexOfFirst { pre.startsWith(it) }
+            if (gi >= 0) r -= (goodPrefix.size - gi)
+            return r
+        }
+        return all.sortedBy { rank(it) }
+    }
+
+    /** Порог опта: «от 1000 м», «опт от 500 метров». null, если на сайте не нашли. */
+    fun optThreshold(text: String): Int? {
+        val t = text.lowercase().replace(' ', ' ')
+        val re = Regex("(?:опт[\\p{L}]*[^.\\n]{0,40}?)?от\\s*(\\d[\\d ]{0,7})\\s*(?:м(?![\\p{L}])|метр)")
+        val ctx = Regex("опт")
+        for (m in re.findAll(t)) {
+            val around = t.substring(maxOf(0, m.range.first - 60), minOf(t.length, m.range.last + 60))
+            if (!ctx.containsMatchIn(around)) continue
+            val n = m.groupValues[1].replace(" ", "").toIntOrNull() ?: continue
+            if (n in 20..100000) return n
+        }
+        return null
+    }
+
+    fun optScore(text: String): Int {
+        val t = text.lowercase()
+        var s = 0
+        if (Regex("оптом|оптов").containsMatchIn(t)) s += 2
+        if (Regex("прайс|price").containsMatchIn(t)) s += 1
+        if (Regex("ндс|договор|юридическим лицам|для организаций").containsMatchIn(t)) s += 1
+        if (Regex("со склада|в наличии|склад").containsMatchIn(t)) s += 1
+        if (Regex("по всей россии|доставка").containsMatchIn(t)) s += 1
+        return s
+    }
+
+    /** Разбирает сайт: главная и страница контактов. */
+    fun inspect(hit: Hit): Candidate? {
+        val first = pageText(hit.url) ?: return null
+        val html = StringBuilder(first.first)
+        val doc = Jsoup.parse(first.first, hit.url)
+        val contact = doc.select("a[href]").firstOrNull {
+            val h = it.attr("abs:href").lowercase()
+            val tx = it.text().lowercase()
+            (h.contains("contact") || h.contains("kontakt") || tx.contains("контакт")) && domainOf(h) == hit.domain
+        }?.attr("abs:href")
+        if (contact != null && contact != hit.url) pageText(contact)?.let { html.append(it.first) }
+        val text = Jsoup.parse(html.toString()).text() + " " + html.toString().let { Regex("mailto:([^\"'?>]+)").findAll(it).joinToString(" ") { m -> m.groupValues[1] } }
+        val emails = findEmails(text, hit.domain)
+        val email = emails.firstOrNull().orEmpty()
+        val score = optScore(text)
+        val thr = optThreshold(text)
+        val note = buildString {
+            append(hit.url)
+            if (thr != null) append(" · опт от $thr м")
+        }
+        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, email, score, thr, note)
+    }
+}
