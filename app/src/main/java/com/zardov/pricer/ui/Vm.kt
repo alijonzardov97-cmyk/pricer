@@ -150,4 +150,21 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     fun dropCandidate(c: Candidate) { found.remove(c) }
+
+    /** Сводная таблица сравнения в xlsx для отправки/сохранения. Возвращает файл в кэше. */
+    fun exportCompare(): java.io.File? {
+        val groups = Calc.group(quotes.value, vatMode, ruTax())
+        if (groups.isEmpty()) return null
+        val cur = currency
+        val rows = ArrayList<List<Any?>>()
+        rows.add(listOf("Позиция", "Поставщик", "Цена (${cur.label}${if (perKm) " за 1000 м" else " за м"})", "Основа", "Лучшая", "Текст из письма"))
+        for (g in groups) for (o in g.offers) {
+            val v = o.perM?.let { rates.fromRub(it, cur) }?.let { if (perKm) it * 1000 else it }
+            rows.add(listOf(g.itemName, o.row.supplierName, v ?: "уточнить", if (o.withVat) "с НДС" else "без НДС", if (o === g.best) "да" else "", o.row.rawText))
+        }
+        val dir = java.io.File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+        val f = java.io.File(dir, "sravnenie.xlsx")
+        f.writeBytes(com.zardov.pricer.core.Xlsx.write(rows))
+        return f
+    }
 }

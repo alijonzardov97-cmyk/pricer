@@ -16,5 +16,6 @@ class PricerApp : Application() {
         super.onCreate()
         repo = Repo(this)
         scope.launch { repo.seedItems() }
+        com.zardov.pricer.work.MailWork.schedule(this, repo.settings.autoCheck)
     }
 }

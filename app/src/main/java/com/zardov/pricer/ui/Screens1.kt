@@ -108,6 +108,18 @@ fun CompareScreen(vm: AppVm) {
         PCard { Body("Пока нет ответов с ценами."); Muted("Когда поставщики ответят, здесь появятся полосы цен.") }
         return
     }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    PBtn("Отправить таблицу (xlsx)", {
+        val f = vm.exportCompare()
+        if (f != null) {
+            val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+            val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            ctx.startActivity(android.content.Intent.createChooser(i, "Сравнение цен"))
+        }
+    }, primary = false)
     groups.forEach { g ->
         PCard {
             Body(g.itemName, weight = androidx.compose.ui.text.font.FontWeight.Medium)
