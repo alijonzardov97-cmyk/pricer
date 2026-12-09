@@ -152,6 +152,17 @@ class CoreTest {
         assertEquals(0.12, r.rubTjs, 1e-6)
     }
 
+    @Test fun nbtParseRealLayout() {
+        val html = "<table><tr><td>10</td><td>840</td><td>1</td><td>US Dollar</td><td>9.4061</td></tr><tr><td>31</td><td>860</td><td>100</td><td>Uzbekistan Sum</td><td>0.0757</td></tr><tr><td>28</td><td>810</td><td>1</td><td>Russian Ruble</td><td>0.1168</td></tr></table>"
+        val r = Nbt.parse(html)!!
+        assertEquals(9.4061, r.usdTjs, 1e-6)
+        assertEquals(0.1168, r.rubTjs, 1e-6)
+        val flat = "<div>10 840 1 US Dollar 9.4061 11 978 1 EURO 10.9506 28 810 1 Russian Ruble 0.1168</div>"
+        val r2 = Nbt.parse(flat)!!
+        assertEquals(9.4061, r2.usdTjs, 1e-6)
+        assertEquals(0.1168, r2.rubTjs, 1e-6)
+    }
+
     @Test fun searchParse() {
         val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
         val h = Search.parseResults(xml)

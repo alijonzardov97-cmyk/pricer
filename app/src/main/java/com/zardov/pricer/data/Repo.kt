@@ -139,6 +139,7 @@ class Repo(private val ctx: Context) {
         val mu = settings.manualUsd.replace(",", ".").toDoubleOrNull()
         val mr = settings.manualRub.replace(",", ".").toDoubleOrNull()
         if (mu != null && mr != null && mu > 0 && mr > 0) return@withContext Rates(mu, mr, "введён вручную")
+        var err = ""
         if (refresh) {
             try {
                 val r = Nbt.fetch()
@@ -148,11 +149,11 @@ class Repo(private val ctx: Context) {
                     return@withContext Rates(r.usdTjs, r.rubTjs, "НБТ, $day")
                 }
             } catch (e: Exception) {
-                // сеть недоступна: возьмём сохранённый курс
+                err = " Не удалось обновить: ${e.message ?: e.javaClass.simpleName}."
             }
         }
         val saved = db.rates().latest()
-        if (saved != null) Rates(saved.usd, saved.rub, "НБТ, сохранён ${saved.day} (может быть устаревшим)")
-        else Rates(null, null, "курс недоступен: обновите или введите вручную")
+        if (saved != null) Rates(saved.usd, saved.rub, "НБТ, сохранён ${saved.day} (может быть устаревшим).$err")
+        else Rates(null, null, "курс недоступен: обновите или введите вручную.$err")
     }
 }

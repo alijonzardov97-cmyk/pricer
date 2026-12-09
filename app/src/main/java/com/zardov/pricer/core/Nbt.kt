@@ -9,7 +9,7 @@ data class NbtResult(val usdTjs: Double, val rubTjs: Double)
 
 /** Курсы Национального банка Таджикистана: сомони за 1 USD и за 1 RUB. */
 object Nbt {
-    const val URL = "https://nbt.tj/en/kurs/"
+    const val URL = "https://nbt.tj/en/kurs/kurs.php"
 
     private fun toNum(s: String): Double? = s.trim().replace(" ", "").replace(" ", "").replace(",", ".").toDoubleOrNull()
 
@@ -21,16 +21,21 @@ object Nbt {
     fun parse(html: String): NbtResult? {
         val doc = Jsoup.parse(html)
         fun pick(code: String, numeric: String): Double? {
+            // 1) строка таблицы: № | код | номинал | название | курс
             for (tr in doc.select("tr")) {
-                val cells = tr.select("td,th").map { it.text().trim() }
-                if (cells.none { it.equals(code, true) || it == numeric }) continue
-                val ints = cells.filter { it.matches(Regex("\\d{1,4}")) && it != numeric }
-                val decimals = cells.mapNotNull { c -> if (c.contains(Regex("\\d[.,]\\d"))) toNum(c) else null }
-                if (decimals.isEmpty()) continue
-                val nominal = ints.firstOrNull()?.toDoubleOrNull() ?: 1.0
-                return decimals.last() / nominal
+                val cells = tr.select("td,th").map { it.text().replace('\u00a0', ' ').trim() }
+                val ci = cells.indexOfFirst { it == numeric || it.equals(code, true) }
+                if (ci < 0) continue
+                val nominal = cells.drop(ci + 1).firstOrNull { it.matches(Regex("\\d{1,4}")) }?.toDoubleOrNull() ?: 1.0
+                val rate = cells.drop(ci + 1).mapNotNull { c -> if (c.matches(Regex("\\d+[.,]\\d+"))) toNum(c) else null }.lastOrNull() ?: continue
+                return rate / nominal
             }
-            return null
+            // 2) запасной вариант: разбор простого текста страницы
+            val text = doc.text().replace('\u00a0', ' ')
+            val m = Regex("(?<![\\d])$numeric\\s+(\\d{1,4})\\s+[^\\d]{2,40}?\\s(\\d+[.,]\\d+)").find(text) ?: return null
+            val nominal = m.groupValues[1].toDoubleOrNull() ?: 1.0
+            val rate = toNum(m.groupValues[2]) ?: return null
+            return rate / nominal
         }
         val usd = pick("USD", "840")
         val rub = pick("RUB", "810")
@@ -41,10 +46,20 @@ object Nbt {
 
     /** Загрузка с сайта НБТ. Бросает исключение при сетевой ошибке. */
     fun fetch(client: OkHttpClient = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()): NbtResult? {
-        val req = Request.Builder().url(URL).header("User-Agent", "Mozilla/5.0").build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            return parse(resp.body?.string() ?: return null)
+        var last = "нет ответа"
+        for (u in listOf(URL, "https://nbt.tj/ru/kurs/kurs.php", "https://nbt.tj/en/kurs/")) {
+            try {
+                val req = Request.Builder().url(u)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                    .header("Accept-Language", "en,ru;q=0.8").build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) { last = "сайт ответил кодом ${resp.code}"; return@use }
+                    val r = parse(resp.body?.string().orEmpty())
+                    if (r != null) return r
+                    last = "не нашёл курсы на странице"
+                }
+            } catch (e: Exception) { last = e.message ?: e.javaClass.simpleName }
         }
+        throw IllegalStateException(last)
     }
 }
