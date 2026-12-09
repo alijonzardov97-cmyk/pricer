@@ -1,0 +1,78 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unit tests
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain :app:testDebugUnitTest 2>&1 | tee test.log
+
+      - name: Build APK
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain :app:assembleRelease \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName=1.0.${{ github.run_number }} 2>&1 | tee build.log
+
+      - name: Publish logs to build-logs branch
+        if: always()
+        run: |
+          set +e
+          mkdir -p /tmp/out
+          echo "run=${{ github.run_number }} tests=${{ steps.tests.outcome }} build=${{ steps.build.outcome }}" > /tmp/out/STATUS.txt
+          tail -n 400 test.log > /tmp/out/test.log 2>/dev/null
+          tail -n 600 build.log > /tmp/out/build.log 2>/dev/null
+          grep -E "^e: |error:|FAILED|Exception|What went wrong" -A3 build.log | head -n 300 > /tmp/out/build-errors.txt 2>/dev/null
+          grep -E "FAILED|AssertionError|expected" -B2 -A6 test.log | head -n 300 > /tmp/out/test-errors.txt 2>/dev/null
+          mkdir -p /tmp/out/test-reports
+          cp -r app/build/test-results/testDebugUnitTest /tmp/out/test-reports/ 2>/dev/null
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git checkout --orphan build-logs
+          git rm -rf . > /dev/null 2>&1
+          cp -r /tmp/out/. .
+          rm -f build.log test.log
+          git add -A
+          git commit -m "logs run ${{ github.run_number }}" > /dev/null
+          git push -f origin build-logs
+
+      - name: Fail if tests or build failed
+        if: steps.tests.outcome == 'failure' || steps.build.outcome == 'failure'
+        run: exit 1
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          NAME=pricer-1.0.${{ github.run_number }}.apk
+          cp "$APK" "$NAME"
+          gh release create "v1.0.${{ github.run_number }}" "$NAME" \
+            --title "Прайсер 1.0.${{ github.run_number }}" \
+            --notes "Автосборка из коммита ${{ github.sha }}"

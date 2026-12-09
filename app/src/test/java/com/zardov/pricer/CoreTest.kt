@@ -1,0 +1,154 @@
+package com.zardov.pricer
+
+import com.zardov.pricer.core.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class CoreTest {
+
+    private fun pm(price: String, unit: String = "", header: String = "", qty: Double? = null) =
+        Units.toPerMeter(price, unit, header, qty)
+
+    // ожидаемые значения получены запуском Python-версии rfq_tool.py
+    @Test fun perKm() {
+        val r = pm("905 000 руб за км")
+        assertEquals(905.0, r.perM!!, 0.001); assertTrue(r.confident)
+    }
+
+    @Test fun perMeterSlash() {
+        val r = pm("38 руб/м")
+        assertEquals(38.0, r.perM!!, 0.001); assertTrue(r.confident)
+    }
+
+    @Test fun perCoil() {
+        val r = pm("3 800 руб за бухту 100 м")
+        assertEquals(38.0, r.perM!!, 0.001); assertTrue(r.confident)
+    }
+
+    @Test fun unitFromColumn() {
+        val r = pm("120", "за 1 м")
+        assertEquals(120.0, r.perM!!, 0.001); assertTrue(r.confident)
+    }
+
+    @Test fun unitFromHeader() {
+        val r = pm("45", "", "цена за метр")
+        assertEquals(45.0, r.perM!!, 0.001); assertTrue(r.confident)
+    }
+
+    @Test fun implausibleStaysDoubtful() {
+        val r = pm("905000", "км")
+        assertEquals(905000.0, r.perM!!, 0.001); assertFalse(r.confident)
+        val r2 = pm("1200 руб за 1000м")
+        assertEquals(1.2, r2.perM!!, 0.001); assertFalse(r2.confident)
+    }
+
+    @Test fun noUnitIsDoubtful() {
+        val r = pm("900")
+        assertEquals(900.0, r.perM!!, 0.001); assertFalse(r.confident)
+    }
+
+    @Test fun wholeCoilByQty() {
+        val r = pm("55 000", "за бухту", "", 1000.0)
+        assertEquals(55.0, r.perM!!, 0.001); assertTrue(r.confident)
+    }
+
+    @Test fun keys() {
+        assertEquals("КГ 4x10", Keys.norm("КГтп-ХЛ 4х10"))
+        assertEquals("ПуГВ 1x1.5", Keys.norm("ПуГВ 1×1,5"))
+        assertEquals("ПВС 3x2.5", Keys.norm("ПВС 3x2.5"))
+        assertEquals("ПуГВ 1x6", Keys.norm("пв-3 1х6"))
+        assertNull(Keys.norm("абв"))
+    }
+
+    @Test fun parseTextLines() {
+        val body = "Здравствуйте!\nКГ 4х10 - 905 000 руб за км с НДС\nПуГВ 1х6 - 38,5 руб/м\nПВС 3х2.5: 120 р/м\nДоставка 3 дня\n"
+        val q = QuoteText.parseText(body)
+        assertEquals(3, q.size)
+        assertEquals("КГ 4x10", q[0].key); assertEquals(905.0, q[0].perM, 0.001)
+        assertEquals(VatStatus.WITH, q[0].vat.status)
+        assertEquals("ПуГВ 1x6", q[1].key); assertEquals(38.5, q[1].perM, 0.001)
+        assertEquals(VatStatus.UNKNOWN, q[1].vat.status)
+        assertEquals("ПВС 3x2.5", q[2].key); assertEquals(120.0, q[2].perM, 0.001)
+    }
+
+    @Test fun quotedLetterIsIgnored() {
+        val body = "КГ 4х10 - 900 руб/м без НДС\n\nОт: Закупки <z@x.ru>\nКГ 4х10 1000 м\nцена 1 руб/м"
+        val q = QuoteText.parseText(body)
+        assertEquals(1, q.size)
+        assertEquals(VatStatus.WITHOUT, q[0].vat.status)
+    }
+
+    @Test fun vatDetect() {
+        assertEquals(VatStatus.WITH, Vat.detect("цена 38 руб с НДС").status)
+        assertEquals(VatStatus.WITH, Vat.detect("в т.ч. НДС 22%").status)
+        assertEquals(22.0, Vat.detect("в т.ч. НДС 22%").rate, 0.001)
+        assertEquals(20.0, Vat.detect("с НДС (20%)").rate, 0.001)
+        assertEquals(VatStatus.WITHOUT, Vat.detect("без НДС").status)
+        assertEquals(VatStatus.WITHOUT, Vat.detect("НДС не облагается, УСН").status)
+        assertEquals(VatStatus.UNKNOWN, Vat.detect("38 руб/м").status)
+        assertEquals(VatStatus.UNKNOWN, Vat.detect("с НДС или без НДС").status)
+    }
+
+    @Test fun vatConvert() {
+        assertEquals(31.147, Vat.withoutVat(38.0, VatStatus.WITH, 22.0)!!, 0.001)
+        assertEquals(38.0, Vat.withVat(31.1475, VatStatus.WITHOUT, 22.0)!!, 0.01)
+        assertNull(Vat.withoutVat(38.0, VatStatus.UNKNOWN, 22.0))
+    }
+
+    @Test fun ratesConvert() {
+        val r = Rates(usdTjs = 10.0, rubTjs = 0.125, source = "test")
+        assertEquals(0.125, r.fromRub(1.0, Currency.TJS)!!, 1e-9)
+        assertEquals(0.0125, r.fromRub(1.0, Currency.USD)!!, 1e-9)
+        assertNull(Rates(null, null, "").fromRub(1.0, Currency.USD))
+    }
+
+    @Test fun formatting() {
+        assertEquals("31 148,50", Fmt.num(31148.5, 2))
+        assertEquals("905,00", Fmt.num(905.0, 2))
+        assertEquals("1 234 567", Fmt.num(1234567.0, 0))
+        assertEquals("31 148 ₽", Fmt.money(31.1475, Currency.RUB, perKm = true))
+        assertEquals("—", Fmt.money(null, Currency.RUB))
+    }
+
+    @Test fun xlsxRoundTrip() {
+        val rows = LetterBuilder.xlsxRows(listOf("КГ 4x10" to 1000, "ПВС 3x2.5" to 1000))
+        val back = Xlsx.read(Xlsx.write(rows))
+        assertEquals(3, back.size)
+        assertEquals("КГ 4x10", back[1][0])
+        assertEquals("1000", back[1][1])
+        assertEquals("Позиция", back[0][0])
+    }
+
+    @Test fun xlsxReplyParsing() {
+        val rows = listOf(
+            listOf("Позиция", "Количество, м", "Цена, руб", "За что цена", "Срок", "Примечание (НДС)"),
+            listOf("КГ 4x10", "1000", "905000", "за 1 км", "5 дней", "с НДС"),
+            listOf("ПВС 3x2.5", "1000", "120", "", "", "")
+        )
+        val q = Xlsx.parseQuotes(rows)
+        assertEquals(2, q.size)
+        assertEquals(905.0, q[0].perM, 0.001); assertTrue(q[0].confident)
+        assertEquals(VatStatus.WITH, q[0].vat.status)
+        assertEquals(120.0, q[1].perM, 0.001); assertFalse(q[1].confident)
+    }
+
+    @Test fun letterContainsRfqTag() {
+        val d = LetterData(
+            ipName = "ИП Иванов", inn = "1234567890", personName = "Иван", position = "директор",
+            city = "Душанбе", countryTo = "Таджикистан", phone = "+992", email = "a@b.c"
+        )
+        val l = LetterBuilder.list(14, d, 37)
+        assertTrue(l.subject.contains("[RFQ-14]"))
+        assertTrue(l.body.contains("ИНН 1234567890"))
+        assertTrue(l.body.contains("до Душанбе"))
+        assertFalse(l.body.contains("расчётный счёт"))
+    }
+
+    @Test fun nbtParse() {
+        val html = """<table><tr><td>840</td><td>USD</td><td>1</td><td>US Dollar</td><td>9.4321</td></tr>
+            <tr><td>810</td><td>RUB</td><td>10</td><td>Russian Ruble</td><td>1.2000</td></tr></table>"""
+        val r = Nbt.parse(html)!!
+        assertEquals(9.4321, r.usdTjs, 1e-6)
+        assertEquals(0.12, r.rubTjs, 1e-6)
+    }
+}
