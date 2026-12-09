@@ -155,6 +155,9 @@ interface SupplierDao {
     @Query("SELECT COUNT(*) FROM suppliers WHERE id NOT IN (SELECT supplierId FROM rfqs)")
     fun unsentCount(): Flow<Int>
 
+    @Query("UPDATE suppliers SET country = :country WHERE id = :id")
+    suspend fun setCountry(id: Long, country: String)
+
     @Query("SELECT * FROM suppliers WHERE id = :id")
     suspend fun byId(id: Long): Supplier?
 }

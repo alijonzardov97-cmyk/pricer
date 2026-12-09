@@ -50,6 +50,12 @@ fun HomeScreen(vm: AppVm) {
         Line("Цен получено", "${quotes.size}")
         Line("Позиций с лучшей ценой", "${groups.count { it.best != null }}")
     }
+    vm.newVersion?.let { v ->
+        PCard(onClick = { vm.go("about") }) {
+            Body("Доступно обновление $v", color = C.lime)
+            Muted("Нажмите, чтобы открыть «О приложении» и установить.")
+        }
+    }
     if (vm.testMode) PCard {
         Chip("пробный режим", C.amber, C.amberBg)
         Spacer(Modifier.height(6.dp))
@@ -238,6 +244,7 @@ fun SuppliersScreen(vm: AppVm) {
                 val sc = androidx.compose.ui.platform.LocalContext.current
                 PBtn("Открыть сайт", { openUrl(sc, s.site) }, primary = false)
             }
+            PBtn(if (s.country == "RU") "Страна: Россия (сменить)" else "Страна: другая (сменить)", { vm.toggleSupplierCountry(s) }, primary = false)
             PBtn("Удалить", { vm.deleteSupplier(s.id) }, primary = false)
         }
     }

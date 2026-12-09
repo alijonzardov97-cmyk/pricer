@@ -185,6 +185,11 @@ fun AboutScreen(vm: AppVm) {
         Line("Сборка", "${BuildConfig.VERSION_CODE}")
         Line("Разработчик", "Zardov A.N", mono = false)
     }
+    PCard {
+        Body("Что нового", color = C.cyan)
+        Spacer(Modifier.height(4.dp))
+        Muted("• Автопоиск поставщиков с ценой и порогом опта с сайта\n• Сравнение: цены с сайтов и ответы поставщиков\n• Курс НБТ обновляется при запуске\n• Позиции можно добавлять и удалять\n• Тестовое письмо себе в настройках почты\n• Проверка почты раз в час с уведомлением", size = 13)
+    }
     val crashFile = remember { java.io.File(ctx.filesDir, "crash.txt") }
     var crash by remember { mutableStateOf(if (crashFile.exists()) crashFile.readText() else "") }
     if (crash.isNotBlank()) {

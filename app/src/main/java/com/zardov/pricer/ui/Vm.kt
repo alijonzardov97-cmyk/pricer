@@ -60,8 +60,14 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun quotesFor(rfqId: Long): Flow<List<QuoteRow>> = db.quotes().rowsForRfq(rfqId)
 
+    var newVersion by mutableStateOf<String?>(null)
+
     init {
         loadFound()
+        if (s.githubToken.isNotBlank()) viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { com.zardov.pricer.core.Updater.check(com.zardov.pricer.BuildConfig.VERSION_CODE, s.githubToken) }
+            if (r is com.zardov.pricer.core.UpdateCheck.Newer) newVersion = r.release.tag
+        }
         viewModelScope.launch {
             rates = repo.loadRates(false)
             rates = repo.loadRates(true)
@@ -72,6 +78,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         if (net) rates = Rates(rates.usdTjs, rates.rubTjs, "Обновляю с сайта НБТ, до 40 секунд…")
         val r = repo.loadRates(net)
         rates = if (net && r.source == "введён вручную") Rates(r.usdTjs, r.rubTjs, "введён вручную. Чтобы взять курс с сайта, очистите ручные поля и нажмите «Применить», потом «Обновить»") else r
+    }
+
+    fun toggleSupplierCountry(sp: Supplier) = viewModelScope.launch {
+        db.suppliers().setCountry(sp.id, if (sp.country == "RU") "OTHER" else "RU")
     }
 
     fun addSupplier(name: String, email: String, country: String) = viewModelScope.launch {
