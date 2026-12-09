@@ -172,6 +172,12 @@ class CoreTest {
         assertEquals(0.1168, r2.rubTjs, 1e-6)
     }
 
+    @Test fun nbtRealJson() {
+        val j = "[ { \"number\": 14, \"code\": \"840\", \"unit\": \"1\", \"name\": \"US Dollar\", \"rate\": \"9.2912\" }, { \"number\": 28, \"code\": \"643\", \"unit\": \"1\", \"name\": \"Russian Ruble\", \"rate\": \"0.1168\" } ]"
+        val r = Nbt.parseJson(j)!!
+        assertEquals(9.2912, r.usdTjs, 1e-6); assertEquals(0.1168, r.rubTjs, 1e-6)
+    }
+
     @Test fun searchParse() {
         val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
         val h = Search.parseResults(xml)

@@ -48,7 +48,25 @@ object Nbt {
      * Универсальный разбор для XML, JSON, CSV и простого текста: ищем код валюты и рядом номинал и курс.
      * Порядок полей не важен: годится любое десятичное число рядом, которое после деления на номинал похоже на курс.
      */
+    fun parseJson(text: String): NbtResult? {
+        val rx = Regex("\"code\"\\s*:\\s*\"(\\d+)\"\\s*,\\s*\"unit\"\\s*:\\s*\"(\\d+)\"\\s*,\\s*\"name\"\\s*:\\s*\"([^\"]*)\"\\s*,\\s*\"rate\"\\s*:\\s*\"?([\\d.,]+)")
+        var usd: Double? = null
+        var rub: Double? = null
+        for (m in rx.findAll(text)) {
+            val code = m.groupValues[1]
+            val nominal = m.groupValues[2].toDoubleOrNull() ?: 1.0
+            val name = m.groupValues[3].lowercase()
+            val v = toNum(m.groupValues[4])?.div(nominal) ?: continue
+            if (code == "840" || name.startsWith("us dollar")) usd = v
+            if (code == "810" || code == "643" || name.contains("russian ruble") || name.contains("российск")) rub = v
+        }
+        if (usd == null || rub == null) return null
+        if (usd !in 5.0..20.0 || rub !in 0.03..0.5) return null
+        return NbtResult(usd, rub)
+    }
+
     fun parseLoose(text: String): NbtResult? {
+        parseJson(text)?.let { return it }
         val flat = text.replace('\u00a0', ' ')
         fun pick(numeric: String, lo: Double, hi: Double): Double? {
             val rx = Regex("(?<![\\d.])$numeric(?![\\d])")
@@ -61,7 +79,7 @@ object Nbt {
             return null
         }
         val usd = pick("840", 5.0, 20.0) ?: return null
-        val rub = pick("810", 0.03, 0.5) ?: return null
+        val rub = pick("810", 0.03, 0.5) ?: pick("643", 0.03, 0.5) ?: return null
         return NbtResult(usd, rub)
     }
 
@@ -83,7 +101,7 @@ object Nbt {
                 client.newCall(req).execute().use { resp ->
                     val body = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) { errors.add("${u.substringAfter("date=", u.substringAfterLast('/')).take(12)}: код ${resp.code}"); return@use }
-                    val r = parse(body) ?: parseLoose(body)
+                    val r = parseJson(body) ?: parse(body) ?: parseLoose(body)
                     if (r != null) return r
                     val flat = body.replace(Regex("\\s+"), " ")
                     val i = flat.indexOf("\"840\"").let { if (it < 0) flat.indexOf("840") else it }
