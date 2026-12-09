@@ -44,22 +44,52 @@ object Nbt {
         return NbtResult(usd, rub)
     }
 
+    /**
+     * Универсальный разбор для XML, JSON, CSV и простого текста: ищем код валюты и рядом номинал и курс.
+     * Порядок полей не важен: годится любое десятичное число рядом, которое после деления на номинал похоже на курс.
+     */
+    fun parseLoose(text: String): NbtResult? {
+        val flat = text.replace('\u00a0', ' ')
+        fun pick(numeric: String, lo: Double, hi: Double): Double? {
+            val rx = Regex("(?<![\\d.])$numeric(?![\\d])")
+            for (m in rx.findAll(flat)) {
+                val win = flat.substring(maxOf(0, m.range.first - 140), minOf(flat.length, m.range.last + 140))
+                val decs = Regex("(?<![\\d])\\d+[.,]\\d+").findAll(win).mapNotNull { toNum(it.value) }.toList()
+                val noms = Regex("(?<![\\d.,])(1|10|100|1000)(?![\\d.,])").findAll(win).map { it.value.toDouble() }.toList() + 1.0
+                for (d in decs) for (n in noms) { val v = d / n; if (v in lo..hi) return v }
+            }
+            return null
+        }
+        val usd = pick("840", 5.0, 20.0) ?: return null
+        val rub = pick("810", 0.03, 0.5) ?: return null
+        return NbtResult(usd, rub)
+    }
+
     /** Загрузка с сайта НБТ. Бросает исключение при сетевой ошибке. */
     fun fetch(client: OkHttpClient = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()): NbtResult? {
-        var last = "нет ответа"
-        for (u in listOf(URL, "https://nbt.tj/ru/kurs/kurs.php", "https://nbt.tj/en/kurs/")) {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val now = java.util.Date()
+        val days = listOf(now, java.util.Date(now.time - 86_400_000L)).map { fmt.format(it) }
+        val urls = ArrayList<String>()
+        for (d in days) for (f in listOf("json", "xml", "csv")) urls.add("https://nbt.tj/en/kurs/export_$f.php?date=$d")
+        urls.add(URL); urls.add("https://nbt.tj/ru/kurs/kurs.php")
+        val errors = ArrayList<String>()
+        for (u in urls) {
             try {
                 val req = Request.Builder().url(u)
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
                     .header("Accept-Language", "en,ru;q=0.8").build()
                 client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) { last = "сайт ответил кодом ${resp.code}"; return@use }
-                    val r = parse(resp.body?.string().orEmpty())
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) { errors.add("${u.substringAfterLast('/').take(30)}: код ${resp.code}"); return@use }
+                    val r = parse(body) ?: parseLoose(body)
                     if (r != null) return r
-                    last = "не нашёл курсы на странице"
+                    val head = Jsoup.parse(body).text().take(70)
+                    errors.add("${u.substringAfterLast('/').take(30)}: нет курсов, ${body.length} зн., «$head»")
                 }
-            } catch (e: Exception) { last = e.message ?: e.javaClass.simpleName }
+            } catch (e: Exception) { errors.add("${u.substringAfterLast('/').take(30)}: ${e.message ?: e.javaClass.simpleName}") }
         }
+        val last = errors.take(3).joinToString(" | ")
         throw IllegalStateException(last)
     }
 }

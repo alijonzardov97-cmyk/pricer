@@ -163,6 +163,15 @@ class CoreTest {
         assertEquals(0.1168, r2.rubTjs, 1e-6)
     }
 
+    @Test fun nbtLoose() {
+        val json = "[{\"Code\":\"840\",\"Nominal\":\"1\",\"Name\":\"US Dollar\",\"Rate\":\"9.2876\"},{\"Code\":\"810\",\"Nominal\":\"1\",\"Name\":\"Russian Ruble\",\"Rate\":\"0.1168\"}]"
+        val r = Nbt.parseLoose(json)!!
+        assertEquals(9.2876, r.usdTjs, 1e-6); assertEquals(0.1168, r.rubTjs, 1e-6)
+        val xml = "<rates><Valute><NumCode>840</NumCode><Nominal>1</Nominal><Value>9.2876</Value></Valute><Valute><NumCode>810</NumCode><Nominal>10</Nominal><Value>1.168</Value></Valute></rates>"
+        val r2 = Nbt.parseLoose(xml)!!
+        assertEquals(0.1168, r2.rubTjs, 1e-6)
+    }
+
     @Test fun searchParse() {
         val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
         val h = Search.parseResults(xml)
