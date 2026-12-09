@@ -66,13 +66,14 @@ object Nbt {
     }
 
     /** Загрузка с сайта НБТ. Бросает исключение при сетевой ошибке. */
-    fun fetch(client: OkHttpClient = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()): NbtResult? {
+    fun fetch(client: OkHttpClient = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build()): NbtResult? {
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
         val now = java.util.Date()
         val days = listOf(now, java.util.Date(now.time - 86_400_000L)).map { fmt.format(it) }
         val urls = ArrayList<String>()
-        for (d in days) for (f in listOf("json", "xml", "csv")) urls.add("https://nbt.tj/en/kurs/export_$f.php?date=$d")
-        urls.add(URL); urls.add("https://nbt.tj/ru/kurs/kurs.php")
+        for (f in listOf("json", "xml", "csv")) urls.add("https://nbt.tj/en/kurs/export_$f.php?date=${days[0]}")
+        urls.add(URL)
+        urls.add("https://nbt.tj/en/kurs/export_json.php?date=${days[1]}")
         val errors = ArrayList<String>()
         for (u in urls) {
             try {

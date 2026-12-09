@@ -63,7 +63,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     init { refreshRates(false) }
 
     fun refreshRates(net: Boolean) = viewModelScope.launch {
-        rates = repo.loadRates(net)
+        if (net) rates = Rates(rates.usdTjs, rates.rubTjs, "Обновляю с сайта НБТ, до 40 секунд…")
+        val r = repo.loadRates(net)
+        rates = if (net && r.source == "введён вручную") Rates(r.usdTjs, r.rubTjs, "введён вручную. Чтобы взять курс с сайта, очистите ручные поля и нажмите «Применить», потом «Обновить»") else r
     }
 
     fun addSupplier(name: String, email: String, country: String) = viewModelScope.launch {
