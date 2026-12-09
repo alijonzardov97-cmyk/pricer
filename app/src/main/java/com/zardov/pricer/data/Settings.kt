@@ -58,6 +58,7 @@ class Settings(ctx: Context) {
     var windowTo: Int get() = int("windowTo", 17); set(v) = put("windowTo", v)
     var testMode: Boolean get() = bool("testMode", true); set(v) = put("testMode", v)
     var autoCheck: Boolean get() = bool("autoCheck", true); set(v) = put("autoCheck", v)
+    var foundJson: String get() = str("foundJson"); set(v) = put("foundJson", v)
     var sendLog: String get() = str("sendLog"); set(v) = put("sendLog", v)
 
     // карточки ИП: ru и tj

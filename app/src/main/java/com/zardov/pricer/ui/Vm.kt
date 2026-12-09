@@ -61,6 +61,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun quotesFor(rfqId: Long): Flow<List<QuoteRow>> = db.quotes().rowsForRfq(rfqId)
 
     init {
+        loadFound()
         viewModelScope.launch {
             rates = repo.loadRates(false)
             rates = repo.loadRates(true)
@@ -117,27 +118,46 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var searchStatus by mutableStateOf("")
     var searching by mutableStateOf(false)
 
-    fun runSearch(query: String, pages: Int) {
+    fun runSearch(query: String, pages: Int) =
+        searchRun(listOf(query to com.zardov.pricer.core.Keys.norm(query)), pages)
+
+    /** Поиск по первым N позициям списка: для каждой свой запрос и своя цена с сайта. */
+    fun runSearchItems(count: Int) {
+        val jobs = items.value.take(count).map { "купить ${it.name} оптом" to it.key }
+        if (jobs.isEmpty()) { searchStatus = "Список позиций пуст."; return }
+        searchRun(jobs, 1)
+    }
+
+    private fun searchRun(jobs: List<Pair<String, String?>>, pages: Int) {
         if (searching) return
         val useKey = s.searchKey.isNotBlank() && s.searchFolder.isNotBlank()
         searching = true; searchStatus = if (useKey) "Ищу через Яндекс…" else "Ищу без ключа (DuckDuckGo)…"
         viewModelScope.launch {
             try {
-                val itemKey = com.zardov.pricer.core.Keys.norm(query)
                 val known = suppliers.value.map { it.email }.toSet()
-                val seen = found.map { it.domain }.toMutableSet()
+                val seen = found.map { it.domain + "|" + it.itemKey }.toMutableSet()
                 var checked = 0
+                var jobNo = 0
                 withContext(Dispatchers.IO) {
-                    for (page in 0 until pages) {
-                        val hits = (if (useKey) Search.web(s.searchKey, s.searchFolder, query, page) else Search.free(query, page))
-                            .filter { !Search.skipped(it.domain) && it.domain.isNotBlank() }
-                        for (h in hits) {
-                            if (!seen.add(h.domain)) continue
-                            checked++
-                            searchStatus = "Проверяю сайты: $checked (${h.domain})"
-                            val c = Search.inspect(h, itemKey) ?: continue
-                            if (c.email.isNotBlank() && c.email in known) continue
-                            withContext(Dispatchers.Main) { found.add(c) }
+                    for ((query, itemKey) in jobs) {
+                        jobNo++
+                        try {
+                            for (page in 0 until pages) {
+                                val hits = (if (useKey) Search.web(s.searchKey, s.searchFolder, query, page) else Search.free(query, page))
+                                    .filter { !Search.skipped(it.domain) && it.domain.isNotBlank() }
+                                for (h in hits) {
+                                    if (!seen.add(h.domain + "|" + (itemKey ?: ""))) continue
+                                    checked++
+                                    searchStatus = "Запрос $jobNo из ${jobs.size}, сайтов проверено: $checked (${h.domain})"
+                                    val c = Search.inspect(h, itemKey) ?: continue
+                                    if (c.email.isNotBlank() && c.email in known) continue
+                                    withContext(Dispatchers.Main) { found.add(c); saveFound() }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            if (jobs.size == 1) throw e
+                            searchStatus = "Запрос $jobNo: ${e.message ?: e.javaClass.simpleName}"
+                            kotlinx.coroutines.delay(2000)
                         }
                     }
                 }
@@ -149,14 +169,38 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun saveFound() {
+        val arr = org.json.JSONArray()
+        for (c in found.takeLast(150)) arr.put(org.json.JSONObject().apply {
+            put("d", c.domain); put("t", c.title); put("u", c.url); put("e", c.email); put("s", c.score)
+            put("o", c.optMin ?: -1); put("n", c.note); put("p", c.price ?: -1.0); put("pn", c.priceNote); put("k", c.itemKey)
+        })
+        s.foundJson = arr.toString()
+    }
+
+    private fun loadFound() {
+        try {
+            val arr = org.json.JSONArray(s.foundJson.ifBlank { "[]" })
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                found.add(Candidate(
+                    o.getString("d"), o.getString("t"), o.getString("u"), o.getString("e"), o.getInt("s"),
+                    o.getInt("o").takeIf { it >= 0 }, o.getString("n"), o.getDouble("p").takeIf { it >= 0 }, o.getString("pn"), o.getString("k")
+                ))
+            }
+        } catch (e: Exception) { }
+    }
+
+    fun clearFound() { found.clear(); saveFound() }
+
     fun addCandidate(c: Candidate) = viewModelScope.launch {
         if (c.email.isBlank()) return@launch
         db.suppliers().insert(Supplier(name = c.title.take(80), email = c.email, country = "RU", notes = c.note, optScore = c.score,
             site = c.url, sitePrice = c.price, sitePriceNote = c.priceNote, sitePriceKey = c.itemKey))
-        found.remove(c)
+        found.remove(c); saveFound()
     }
 
-    fun dropCandidate(c: Candidate) { found.remove(c) }
+    fun dropCandidate(c: Candidate) { found.remove(c); saveFound() }
 
     /** Сводная таблица сравнения в xlsx для отправки/сохранения. Возвращает файл в кэше. */
     fun exportCompare(): java.io.File? {

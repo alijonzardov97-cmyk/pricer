@@ -93,6 +93,11 @@ fun SearchScreen(vm: AppVm) {
         Muted("Страниц выдачи")
         Seg(listOf("1", "2", "3"), pages - 1, { pages = it + 1 })
         PBtn(if (vm.searching) "Идёт поиск…" else "Найти", { vm.runSearch(query, pages) })
+        var cnt by remember { mutableStateOf(1) }
+        Muted("Или искать сразу по позициям списка (первые 3 / 5 / 10)")
+        Seg(listOf("3", "5", "10"), cnt, { cnt = it })
+        PBtn("Искать по позициям списка", { vm.runSearchItems(listOf(3, 5, 10)[cnt]) }, primary = false)
+        if (vm.found.isNotEmpty()) PBtn("Очистить список найденных", { vm.clearFound() }, primary = false)
         if (vm.s.searchKey.isBlank()) Muted("Ключ Яндекса не указан: поиск идёт без ключа, он менее надёжен.")
         if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
     }
@@ -101,6 +106,7 @@ fun SearchScreen(vm: AppVm) {
         PCard(onClick = { openUrl(sctx, c.url) }) {
             Body(c.title.take(70))
             Muted(c.domain)
+            if (c.itemKey.isNotBlank()) Muted("позиция: " + (items.firstOrNull { it.key == c.itemKey }?.name ?: c.itemKey), size = 12)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("опт: ${c.score}/6", if (c.score >= 3) C.lime else C.muted, if (c.score >= 3) C.limeBg else C.grayBg)
