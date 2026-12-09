@@ -100,7 +100,7 @@ fun MailScreen(vm: AppVm) {
         SField("Пауза между письмами, мин", { s.pauseMin.toString() }, { s.pauseMin = it.toIntOrNull()?.coerceIn(0, 120) ?: 3 }, KeyboardType.Number)
         SField("Отправлять с часа", { s.windowFrom.toString() }, { s.windowFrom = it.toIntOrNull()?.coerceIn(0, 23) ?: 10 }, KeyboardType.Number)
         SField("Отправлять до часа", { s.windowTo.toString() }, { s.windowTo = it.toIntOrNull()?.coerceIn(1, 24) ?: 17 }, KeyboardType.Number)
-        ToggleRow("Пробный режим (письма не уходят)", vm.testMode, { vm.setTestMode(it) })
+        ToggleRow("Пробный режим (письма не уходят)", vm.testMode, { vm.chooseTestMode(it) })
     }
 }
 

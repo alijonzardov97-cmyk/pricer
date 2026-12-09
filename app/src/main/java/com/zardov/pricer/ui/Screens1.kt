@@ -17,9 +17,9 @@ fun money(vm: AppVm, rub: Double?): String =
 
 @Composable
 fun DisplayControls(vm: AppVm) {
-    Seg(listOf("₽", "сомони", "$"), vm.currency.ordinal, { vm.setCurrency(Currency.values()[it]) })
-    Seg(listOf("за метр", "за 1000 м"), if (vm.perKm) 1 else 0, { vm.setPerKm(it == 1) })
-    Seg(listOf("без НДС", "с НДС", "авто"), listOf("WITHOUT", "WITH", "AUTO").indexOf(vm.vatMode), { vm.setVatMode(listOf("WITHOUT", "WITH", "AUTO")[it]) })
+    Seg(listOf("₽", "сомони", "$"), vm.currency.ordinal, { vm.chooseCurrency(Currency.values()[it]) })
+    Seg(listOf("за метр", "за 1000 м"), if (vm.perKm) 1 else 0, { vm.choosePerKm(it == 1) })
+    Seg(listOf("без НДС", "с НДС", "авто"), listOf("WITHOUT", "WITH", "AUTO").indexOf(vm.vatMode), { vm.chooseVatMode(listOf("WITHOUT", "WITH", "AUTO")[it]) })
     Muted("Курс: ${vm.rates.source}")
     Spacer(Modifier.height(6.dp))
 }

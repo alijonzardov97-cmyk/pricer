@@ -40,10 +40,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var sendLog by mutableStateOf(s.sendLog)
     var preview by mutableStateOf<String?>(null)
 
-    fun setCurrency(c: Currency) { currency = c; s.currency = c }
-    fun setPerKm(v: Boolean) { perKm = v; s.perKm = v }
-    fun setVatMode(m: String) { vatMode = m; s.vatMode = m }
-    fun setTestMode(v: Boolean) { testMode = v; s.testMode = v }
+    fun chooseCurrency(c: Currency) { currency = c; s.currency = c }
+    fun choosePerKm(v: Boolean) { perKm = v; s.perKm = v }
+    fun chooseVatMode(m: String) { vatMode = m; s.vatMode = m }
+    fun chooseTestMode(v: Boolean) { testMode = v; s.testMode = v }
     fun ruTax(): String = s.ipField("ru", "tax")
 
     val items = db.items().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
