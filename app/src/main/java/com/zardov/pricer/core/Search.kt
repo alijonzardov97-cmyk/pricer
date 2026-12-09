@@ -212,7 +212,12 @@ object Search {
             }
             if (best != null) return best
         }
-        return metrePrices(flat).minByOrNull { it.first }
+        metrePrices(flat).minByOrNull { it.first }?.let { return it }
+        // запасной вариант: «Цена: от 27.32 руб» без единицы. У кабеля это обычно цена за метр, но не всегда
+        val m = Regex("цена[^0-9]{0,20}?(?:от\\s*)?(\\d+(?:[.,]\\d{1,2})?)\\s*(?:₽|руб)", RegexOption.IGNORE_CASE).find(flat) ?: return null
+        val v = m.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return null
+        if (v < 3.0 || v > 60000.0) return null
+        return v to ("единица не указана, вероятно за метр: " + m.value.take(60))
     }
 
     fun inspect(hit: Hit, itemKey: String? = null): Candidate? {
