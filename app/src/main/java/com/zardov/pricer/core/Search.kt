@@ -184,27 +184,33 @@ object Search {
     }
 
     /** Разбирает сайт: главная и страница контактов. */
-    /** Цена за метр на сайте: рядом с названием позиции, иначе любая цена с понятной единицей. Берётся минимальная. */
+    private val ruPriceRe = Regex(
+        "(\\d{1,3}(?:[ \u00a0]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)\\s*(?:₽|руб[\\p{L}.]*|р\\.?)\\s*(?:/|за)\\s*(?:1\\s*)?(км|м(?![\\p{L}])|метр[\\p{L}]*|пог)",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** Все цены за метр в тексте: явные пары «число ₽/м» (за километр делится на 1000). */
+    fun metrePrices(text: String): List<Pair<Double, String>> =
+        ruPriceRe.findAll(text).mapNotNull { m ->
+            val n = m.groupValues[1].replace(Regex("[ \u00a0]"), "").replace(",", ".").toDoubleOrNull() ?: return@mapNotNull null
+            val v = if (m.groupValues[2].lowercase() == "км") n / 1000.0 else n
+            if (v < 3.0 || v > 60000.0) null else v to m.value
+        }.toList()
+
+    /** Цена за метр на сайте: рядом с названием позиции, иначе минимальная явная цена на странице. */
     fun sitePrice(text: String, itemKey: String?): Pair<Double, String>? {
         val flat = text.replace('\u00a0', ' ').replace(Regex("\\s+"), " ")
-        val segs = ArrayList<String>()
         if (itemKey != null) {
-            val pat = itemKey.map { c -> when { c == 'x' -> "[xх×]"; c == ' ' -> "\\s*"; c.isLetterOrDigit() -> c.toString(); else -> "\\" + c } }.joinToString("")
+            val pat = itemKey.map { c -> when { c == 'x' -> "[xх×]"; c == ' ' -> "\\s*"; c == '.' -> "[.,]"; c.isLetterOrDigit() -> c.toString(); else -> "\\" + c } }.joinToString("")
             val rx = Regex(pat, RegexOption.IGNORE_CASE)
-            for (m in rx.findAll(flat)) segs.add(flat.substring(m.range.last + 1, minOf(flat.length, m.range.last + 111)))
+            var best: Pair<Double, String>? = null
+            for (m in rx.findAll(flat).take(40)) {
+                val seg = flat.substring(maxOf(0, m.range.first - 30), minOf(flat.length, m.range.last + 120))
+                for (p in metrePrices(seg)) if (best == null || p.first < best.first) best = p
+            }
+            if (best != null) return best
         }
-        if (segs.isEmpty()) {
-            for (m in Regex("(?:₽|руб)").findAll(flat)) segs.add(flat.substring(maxOf(0, m.range.first - 40), minOf(flat.length, m.range.last + 30)))
-        }
-        var best: Pair<Double, String>? = null
-        for (s in segs.take(60)) {
-            if (!Regex("₽|руб|р\\.|р/").containsMatchIn(s.lowercase())) continue
-            val pm = try { Units.toPerMeter(s, qty = 1000.0) } catch (e: Exception) { continue }
-            val v = pm.perM ?: continue
-            if (!pm.confident || v < 3.0 || v > 60000.0) continue
-            if (best == null || v < best.first) best = v to s.take(90)
-        }
-        return best
+        return metrePrices(flat).minByOrNull { it.first }
     }
 
     fun inspect(hit: Hit, itemKey: String? = null): Candidate? {
