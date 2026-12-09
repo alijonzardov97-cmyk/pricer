@@ -57,8 +57,7 @@ jobs:
           git checkout --orphan build-logs
           git rm -rf . > /dev/null 2>&1
           cp -r /tmp/out/. .
-          rm -f build.log test.log
-          git add -A
+          git add STATUS.txt build.log test.log build-errors.txt test-errors.txt test-reports
           git commit -m "logs run ${{ github.run_number }}" > /dev/null
           git push -f origin build-logs
 

@@ -13,7 +13,8 @@ data class LetterData(
     val countryTo: String,       // страна назначения
     val phone: String,
     val email: String,
-    val category: String = "кабельной продукции"
+    val category: String = "кабельной продукции",
+    val extraLines: List<String> = emptyList()   // доп. реквизиты в подписи (уровень «Всё»)
 )
 
 data class Letter(val subject: String, val body: String)
@@ -27,10 +28,11 @@ object LetterBuilder {
         }.joinToString(", ")
         val ipLine = listOf(d.ipName, ids).filter { it.isNotBlank() }.joinToString(", ")
         val contacts = listOf(d.phone, d.email).filter { it.isNotBlank() }.joinToString(", ")
-        return listOf(
-            listOf(d.personName, d.position).filter { it.isNotBlank() }.joinToString(", "),
-            ipLine,
-            contacts
+        return (
+            listOf(
+                listOf(d.personName, d.position).filter { it.isNotBlank() }.joinToString(", "),
+                ipLine
+            ) + d.extraLines + listOf(contacts)
         ).filter { it.isNotBlank() }.joinToString("\n")
     }
 

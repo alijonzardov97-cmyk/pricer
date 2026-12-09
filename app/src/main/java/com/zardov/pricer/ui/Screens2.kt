@@ -1,0 +1,228 @@
+package com.zardov.pricer.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zardov.pricer.BuildConfig
+import com.zardov.pricer.core.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Поле, которое сразу пишет значение в настройки. */
+@Composable
+fun SField(label: String, get: () -> String, set: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, password: Boolean = false) {
+    var v by remember { mutableStateOf(get()) }
+    PField(label, v, { v = it; set(it) }, keyboard = keyboard, password = password)
+}
+
+@Composable
+fun ProfileScreen(vm: AppVm) {
+    val s = vm.s
+    var attach by remember { mutableStateOf(s.attachXlsx) }
+    var prev by remember { mutableStateOf(false) }
+    H("Профиль")
+    PCard {
+        SField("Ваше имя в подписи", { s.personName }, { s.personName = it })
+        SField("Должность", { s.position }, { s.position = it })
+        SField("Город доставки", { s.city }, { s.city = it })
+        SField("Страна назначения", { s.countryTo }, { s.countryTo = it })
+        SField("Телефон", { s.phone }, { s.phone = it }, KeyboardType.Phone)
+        ToggleRow("Прикладывать таблицу xlsx", attach, { attach = it; s.attachXlsx = it })
+    }
+    PBtn(if (prev) "Скрыть письмо" else "Показать пример письма", { prev = !prev }, primary = false)
+    if (prev) {
+        val l = LetterBuilder.list(1, s.letterData("RU"), vm.items.value.size)
+        PCard { Muted("Тема: " + l.subject, size = 13); Spacer(Modifier.height(6.dp)); Muted(l.body, size = 13) }
+    }
+}
+
+@Composable
+fun IpCardsScreen(vm: AppVm) {
+    val s = vm.s
+    var tax by remember { mutableStateOf(s.ipField("ru", "tax").ifBlank { "USN" }) }
+    var sig by remember { mutableStateOf(s.signatureLevel) }
+    H("Карточки ИП")
+    Body("Россия", color = C.cyan)
+    PCard {
+        SField("Название (ИП Иванов И.И.)", { s.ipField("ru", "name") }, { s.setIpField("ru", "name", it) })
+        SField("ИНН", { s.ipField("ru", "inn") }, { s.setIpField("ru", "inn", it) }, KeyboardType.Number)
+        SField("ОГРНИП", { s.ipField("ru", "ogrnip") }, { s.setIpField("ru", "ogrnip", it) }, KeyboardType.Number)
+        SField("БИК", { s.ipField("ru", "bik") }, { s.setIpField("ru", "bik", it) }, KeyboardType.Number)
+        SField("Корр. счёт", { s.ipField("ru", "corr") }, { s.setIpField("ru", "corr", it) }, KeyboardType.Number)
+        Muted("Налоги ИП (для режима «авто» по НДС)")
+        Seg(listOf("УСН", "ОСНО (платит НДС)"), if (tax == "OSNO") 1 else 0, {
+            tax = if (it == 1) "OSNO" else "USN"; s.setIpField("ru", "tax", tax)
+        })
+    }
+    Body("Таджикистан", color = C.cyan)
+    PCard {
+        SField("Название ИП", { s.ipField("tj", "name") }, { s.setIpField("tj", "name", it) })
+        SField("ИНН", { s.ipField("tj", "inn") }, { s.setIpField("tj", "inn", it) }, KeyboardType.Number)
+        SField("Регистрационный номер", { s.ipField("tj", "regNo") }, { s.setIpField("tj", "regNo", it) })
+        SField("Код банка", { s.ipField("tj", "bankCode") }, { s.setIpField("tj", "bankCode", it) })
+        SField("SWIFT", { s.ipField("tj", "swift") }, { s.setIpField("tj", "swift", it) })
+    }
+    Body("Что писать в подписи письма", color = C.cyan)
+    Seg(listOf("Только имя", "ИНН и рег. №", "Всё"), sig, { sig = it; s.signatureLevel = it })
+    Muted("Банковский счёт в первом письме не нужен: он нужен при заказе.")
+}
+
+@Composable
+fun MailScreen(vm: AppVm) {
+    val s = vm.s
+    var prov by remember { mutableStateOf(s.mailProvider) }
+    H("Почта и рассылка")
+    PCard {
+        Seg(MailPresets.list.map { it.name }, prov, { prov = it; s.mailProvider = it })
+        SField("Адрес почты для запросов", { s.mailAddress }, { s.mailAddress = it.trim() }, KeyboardType.Email)
+        SField("Пароль приложения", { s.mailPassword }, { s.mailPassword = it.trim() }, password = true)
+        SField("Имя отправителя", { s.fromName }, { s.fromName = it })
+        Muted("Нужен отдельный ящик для рассылки и пароль приложения из настроек почты (не основной пароль).")
+    }
+    H("Лимиты")
+    PCard {
+        SField("Писем в сутки", { s.dailyLimit.toString() }, { s.dailyLimit = it.toIntOrNull()?.coerceIn(1, 200) ?: 15 }, KeyboardType.Number)
+        SField("Пауза между письмами, мин", { s.pauseMin.toString() }, { s.pauseMin = it.toIntOrNull()?.coerceIn(0, 120) ?: 3 }, KeyboardType.Number)
+        SField("Отправлять с часа", { s.windowFrom.toString() }, { s.windowFrom = it.toIntOrNull()?.coerceIn(0, 23) ?: 10 }, KeyboardType.Number)
+        SField("Отправлять до часа", { s.windowTo.toString() }, { s.windowTo = it.toIntOrNull()?.coerceIn(1, 24) ?: 17 }, KeyboardType.Number)
+        ToggleRow("Пробный режим (письма не уходят)", vm.testMode, { vm.setTestMode(it) })
+    }
+}
+
+@Composable
+fun KeysScreen(vm: AppVm) {
+    val s = vm.s
+    H("Ключи")
+    PCard {
+        Muted("Для автопоиска (следующий этап)")
+        SField("Ключ API поиска", { s.searchKey }, { s.searchKey = it.trim() }, password = true)
+        SField("Идентификатор каталога", { s.searchFolder }, { s.searchFolder = it.trim() })
+    }
+    PCard {
+        Muted("Для проверки обновлений из закрытого репозитория GitHub")
+        SField("Токен GitHub (только чтение)", { s.githubToken }, { s.githubToken = it.trim() }, password = true)
+    }
+}
+
+@Composable
+fun RatesScreen(vm: AppVm) {
+    val s = vm.s
+    H("Курсы НБТ")
+    PCard {
+        Line("Сомони за 1 USD", vm.rates.usdTjs?.let { Fmt.num(it, 4) } ?: "—")
+        Line("Сомони за 1 ₽", vm.rates.rubTjs?.let { Fmt.num(it, 4) } ?: "—")
+        Muted(vm.rates.source)
+    }
+    PBtn("Обновить с сайта НБТ", { vm.refreshRates(true) })
+    H("Ввести вручную")
+    PCard {
+        SField("Сомони за 1 USD", { s.manualUsd }, { s.manualUsd = it }, KeyboardType.Decimal)
+        SField("Сомони за 1 ₽", { s.manualRub }, { s.manualRub = it }, KeyboardType.Decimal)
+        Muted("Пустые поля: курс берётся с сайта.")
+    }
+    PBtn("Применить", { vm.refreshRates(false) }, primary = false)
+}
+
+@Composable
+fun AboutScreen(vm: AppVm) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var msg by remember { mutableStateOf("") }
+    var release by remember { mutableStateOf<Release?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    H("О приложении")
+    PCard {
+        Body("Прайсер", size = 18, color = C.lime)
+        Spacer(Modifier.height(4.dp))
+        Line("Версия", BuildConfig.VERSION_NAME)
+        Line("Сборка", "${BuildConfig.VERSION_CODE}")
+        Line("Разработчик", "Zardov A.N", mono = false)
+    }
+    PBtn(if (busy) "Подождите…" else "Проверить обновления", {
+        if (busy) return@PBtn
+        busy = true; msg = "Проверяю…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { Updater.check(BuildConfig.VERSION_CODE, vm.s.githubToken) }
+            when (r) {
+                is UpdateCheck.Newer -> { release = r.release; msg = "Доступна версия ${r.release.tag}" }
+                is UpdateCheck.UpToDate -> { release = null; msg = "Установлена последняя версия" }
+                is UpdateCheck.Error -> { release = null; msg = "Ошибка: ${r.message}" }
+            }
+            busy = false
+        }
+    })
+    if (msg.isNotBlank()) Muted(msg, size = 13)
+    release?.let { rel ->
+        PBtn("Скачать и установить", {
+            if (busy) return@PBtn
+            busy = true; msg = "Скачиваю…"
+            scope.launch {
+                try {
+                    val f = withContext(Dispatchers.IO) { Updater.download(ctx, rel, vm.s.githubToken) }
+                    val ok = Updater.install(ctx, f)
+                    msg = if (ok) "Откроется установщик Android" else "Разрешите установку из этого приложения и нажмите снова"
+                } catch (e: Exception) {
+                    msg = "Ошибка: ${e.message}"
+                }
+                busy = false
+            }
+        })
+    }
+}
+
+private val titles = mapOf("home" to "Главная", "search" to "Поиск", "compare" to "Сравнение", "more" to "Ещё")
+
+@Composable
+fun AppRoot() {
+    val vm: AppVm = viewModel()
+    BackHandler(enabled = vm.stack.size > 1) { vm.back() }
+    val r = vm.route
+    val top = r.name in titles.keys
+    Column(Modifier.fillMaxSize().background0().systemBarsPadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            if (!top) Text("‹ Назад", color = C.cyan, fontSize = 14.sp, modifier = Modifier.clickable { vm.back() }.padding(vertical = 6.dp))
+            when (r.name) {
+                "home" -> HomeScreen(vm)
+                "search" -> SearchScreen(vm)
+                "compare" -> CompareScreen(vm)
+                "more" -> MoreScreen(vm)
+                "suppliers" -> SuppliersScreen(vm)
+                "requests" -> RequestsScreen(vm)
+                "rfq" -> RfqScreen(vm, r.arg)
+                "answer" -> AnswerScreen(vm, r.arg)
+                "profile" -> ProfileScreen(vm)
+                "ipcards" -> IpCardsScreen(vm)
+                "mail" -> MailScreen(vm)
+                "keys" -> KeysScreen(vm)
+                "rates" -> RatesScreen(vm)
+                "about" -> AboutScreen(vm)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        Row(Modifier.fillMaxWidth().background1().padding(vertical = 8.dp)) {
+            titles.forEach { (k, t) ->
+                val on = (vm.stack.first().name == k)
+                Box(Modifier.weight(1f).clickable { vm.tab(k) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(t, color = if (on) C.lime else C.muted, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.background0(): Modifier = this.then(Modifier.background(C.bg))
+private fun Modifier.background1(): Modifier = this.then(Modifier.background(C.card))

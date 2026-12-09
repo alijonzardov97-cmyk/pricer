@@ -55,9 +55,10 @@ android {
         resources {
             excludes += setOf(
                 "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES",
-                "META-INF/*.kotlin_module", "META-INF/INDEX.LIST", "META-INF/ASL2.0", "META-INF/mailcap",
-                "META-INF/mimetypes.default", "META-INF/services/javax.annotation.processing.Processor"
+                "META-INF/*.kotlin_module", "META-INF/INDEX.LIST", "META-INF/ASL2.0",
+                "META-INF/services/javax.annotation.processing.Processor"
             )
+            pickFirsts += setOf("META-INF/mailcap", "META-INF/mimetypes.default")
         }
     }
     testOptions {

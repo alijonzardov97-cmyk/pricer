@@ -34,7 +34,8 @@ object QuoteText {
     /** Разбор писем без таблицы: строки вида 'КГ 4х10 - 905 000 руб за км'. */
     fun parseText(body: String, qtyDefault: Double = 1000.0): List<ParsedQuote> {
         val text = stripQuoted(body)
-        val bodyVat = Vat.detect(text)
+        // общая пометка про НДС берётся только из строк без позиций: «цены указаны с НДС»
+        val bodyVat = Vat.detect(text.lines().filter { Keys.find(it) == null }.joinToString("\n"))
         val out = ArrayList<ParsedQuote>()
         for (line in text.lines()) {
             val m = Keys.find(line) ?: continue
