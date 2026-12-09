@@ -158,6 +158,20 @@ fun AboutScreen(vm: AppVm) {
         Line("Сборка", "${BuildConfig.VERSION_CODE}")
         Line("Разработчик", "Zardov A.N", mono = false)
     }
+    val crashFile = remember { java.io.File(ctx.filesDir, "crash.txt") }
+    var crash by remember { mutableStateOf(if (crashFile.exists()) crashFile.readText() else "") }
+    if (crash.isNotBlank()) {
+        PCard {
+            Body("Последний сбой приложения", color = C.amber)
+            Muted(crash.take(1500), size = 11)
+            PBtn("Поделиться текстом", {
+                val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, crash)
+                ctx.startActivity(android.content.Intent.createChooser(i, "Сбой Прайсера"))
+            }, primary = false)
+            PBtn("Очистить", { crashFile.delete(); crash = "" }, primary = false)
+        }
+    }
     PBtn(if (busy) "Подождите…" else "Проверить обновления", {
         if (busy) return@PBtn
         busy = true; msg = "Проверяю…"
