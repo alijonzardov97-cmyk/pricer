@@ -1,6 +1,7 @@
 package com.zardov.pricer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -11,6 +12,13 @@ import androidx.compose.ui.unit.dp
 import com.zardov.pricer.core.Currency
 import com.zardov.pricer.core.Fmt
 import com.zardov.pricer.core.VatStatus
+
+fun openUrl(ctx: android.content.Context, url: String) {
+    if (url.isBlank()) return
+    try {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) { }
+}
 
 fun money(vm: AppVm, rub: Double?): String =
     Fmt.money(rub?.let { vm.rates.fromRub(it, vm.currency) }, vm.currency, vm.perKm)
@@ -81,8 +89,9 @@ fun SearchScreen(vm: AppVm) {
         if (vm.s.searchKey.isBlank()) Muted("Ключ Яндекса не указан: поиск идёт без ключа, он менее надёжен.")
         if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
     }
+    val sctx = androidx.compose.ui.platform.LocalContext.current
     vm.found.sortedByDescending { it.score }.forEach { c ->
-        PCard {
+        PCard(onClick = { openUrl(sctx, c.url) }) {
             Body(c.title.take(70))
             Muted(c.domain)
             Spacer(Modifier.height(4.dp))
@@ -98,6 +107,7 @@ fun SearchScreen(vm: AppVm) {
             if (c.email.isBlank()) Muted("почта не найдена на сайте", size = 13)
             else Num(c.email, size = 13)
             if (c.email.isNotBlank()) PBtn("Добавить в поставщики", { vm.addCandidate(c) })
+            PBtn("Открыть сайт", { openUrl(sctx, c.url) }, primary = false)
             PBtn("Убрать", { vm.dropCandidate(c) }, primary = false)
         }
     }
@@ -109,6 +119,32 @@ fun CompareScreen(vm: AppVm) {
     val groups = remember(quotes, vm.vatMode) { Calc.group(quotes, vm.vatMode, vm.ruTax()) }
     H("Сравнение")
     DisplayControls(vm)
+    val cctx = androidx.compose.ui.platform.LocalContext.current
+    val offers = vm.siteOffers()
+    if (offers.isNotEmpty()) {
+        H("Цены с сайтов (ориентир)")
+        val byKey = offers.groupBy { it.itemKey }
+        val items by vm.items.collectAsState()
+        byKey.forEach { (key, list) ->
+            val title = items.firstOrNull { it.key == key }?.name ?: if (key.isBlank()) "Без позиции (любая цена за метр)" else key
+            PCard {
+                Body(title, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+                val max = list.maxOf { it.price }
+                Spacer(Modifier.height(6.dp))
+                list.sortedBy { it.price }.forEachIndexed { i, o ->
+                    Row(Modifier.fillMaxWidth().clickable { openUrl(cctx, o.url) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text2(o.name, Modifier.weight(0.38f), if (i == 0) C.lime else C.soft)
+                        Box(Modifier.weight(0.34f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(C.grayBg)) {
+                            Box(Modifier.fillMaxWidth((o.price / max).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(if (i == 0) C.lime else C.cyan))
+                        }
+                        Num(money(vm, o.price), Modifier.weight(0.28f), if (i == 0) C.lime else C.text, 12)
+                    }
+                }
+                Muted("Нажмите на строку, чтобы открыть сайт. Цены с сайта могут быть розничными.", size = 11)
+            }
+        }
+        H("Ответы поставщиков")
+    }
     if (groups.isEmpty()) {
         PCard { Body("Пока нет ответов с ценами."); Muted("Когда поставщики ответят, здесь появятся полосы цен.") }
         return
@@ -182,6 +218,11 @@ fun SuppliersScreen(vm: AppVm) {
         PCard {
             Body(s.name)
             Muted(s.email + "  ·  " + if (s.country == "RU") "Россия" else "другая страна")
+            s.sitePrice?.let { Num("на сайте: от " + money(vm, it), color = C.lime, size = 13) }
+            if (s.site.isNotBlank()) {
+                val sc = androidx.compose.ui.platform.LocalContext.current
+                PBtn("Открыть сайт", { openUrl(sc, s.site) }, primary = false)
+            }
             PBtn("Удалить", { vm.deleteSupplier(s.id) }, primary = false)
         }
     }

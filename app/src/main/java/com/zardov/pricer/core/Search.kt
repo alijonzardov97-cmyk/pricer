@@ -23,7 +23,8 @@ data class Candidate(
     val optMin: Int?,
     val note: String,
     val price: Double? = null,       // руб/м, найдено на сайте
-    val priceNote: String = ""
+    val priceNote: String = "",
+    val itemKey: String = ""
 )
 
 /** Поиск через Yandex Search API v2 и разбор сайтов поставщиков. Сетевые вызовы блокирующие: звать из IO. */
@@ -234,6 +235,6 @@ object Search {
             if (thr != null) append(" · опт от $thr м")
         }
         val sp = sitePrice(text, itemKey)
-        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, email, score, thr, note, sp?.first, sp?.second.orEmpty())
+        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, email, score, thr, note, sp?.first, sp?.second.orEmpty(), itemKey.orEmpty())
     }
 }

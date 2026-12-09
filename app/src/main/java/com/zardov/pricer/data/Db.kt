@@ -22,7 +22,11 @@ data class Supplier(
     val email: String,
     val country: String = "RU",     // RU — карточка ИП России, иначе Таджикистана
     val notes: String = "",
-    val optScore: Int = -1          // -1 — не оценивался
+    val optScore: Int = -1,         // -1 — не оценивался
+    @ColumnInfo(defaultValue = "''") val site: String = "",
+    val sitePrice: Double? = null,   // руб/м, найдено на сайте при поиске
+    @ColumnInfo(defaultValue = "''") val sitePriceNote: String = "",
+    @ColumnInfo(defaultValue = "''") val sitePriceKey: String = ""
 )
 
 @Entity(tableName = "rfqs")
@@ -226,9 +230,18 @@ interface RateDao {
     fun latestFlow(): Flow<RateRow?>
 }
 
+val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE suppliers ADD COLUMN site TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE suppliers ADD COLUMN sitePrice REAL")
+        db.execSQL("ALTER TABLE suppliers ADD COLUMN sitePriceNote TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE suppliers ADD COLUMN sitePriceKey TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Database(
     entities = [Item::class, Supplier::class, Rfq::class, Quote::class, Reply::class, RateRow::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -243,6 +256,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "pricer.db")
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration()
                 .build().also { inst = it }
         }

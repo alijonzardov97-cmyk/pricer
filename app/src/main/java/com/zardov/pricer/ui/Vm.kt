@@ -151,7 +151,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun addCandidate(c: Candidate) = viewModelScope.launch {
         if (c.email.isBlank()) return@launch
-        db.suppliers().insert(Supplier(name = c.title.take(80), email = c.email, country = "RU", notes = c.note, optScore = c.score))
+        db.suppliers().insert(Supplier(name = c.title.take(80), email = c.email, country = "RU", notes = c.note, optScore = c.score,
+            site = c.url, sitePrice = c.price, sitePriceNote = c.priceNote, sitePriceKey = c.itemKey))
         found.remove(c)
     }
 
@@ -173,4 +174,19 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         f.writeBytes(com.zardov.pricer.core.Xlsx.write(rows))
         return f
     }
+
+    /** Цены с сайтов: из найденных в поиске и из добавленных поставщиков (без повторов по сайту). */
+    fun siteOffers(): List<SiteOffer> {
+        val out = ArrayList<SiteOffer>()
+        val seen = HashSet<String>()
+        for (c in found) if (c.price != null && seen.add(c.domain)) out.add(SiteOffer(c.title, c.url, c.price, c.priceNote, c.itemKey))
+        for (s in suppliers.value) {
+            val price = s.sitePrice ?: continue
+            val key = com.zardov.pricer.core.Search.domainOf(s.site).ifBlank { s.email }
+            if (seen.add(key)) out.add(SiteOffer(s.name, s.site, price, s.sitePriceNote, s.sitePriceKey))
+        }
+        return out
+    }
 }
+
+data class SiteOffer(val name: String, val url: String, val price: Double, val note: String, val itemKey: String)
