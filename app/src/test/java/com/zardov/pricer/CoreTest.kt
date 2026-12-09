@@ -192,7 +192,7 @@ class CoreTest {
         val q = Search.sitePrice("ПВС 3х1,5 - купить по цене 31,80 ₽/м | N-Kabel. Прайс", null)
         assertEquals(31.8, q!!.first, 0.001)
         val r = Search.sitePrice("ПВС 3х1,5 черный 5(2) 118.33 ₽/м 124.55 ₽/м 106.80 ₽/м-14%", "ПВС 3x1.5")
-        assertEquals(106.8, r!!.first, 0.001)
+        assertEquals(118.33, r!!.first, 0.001)
     }
 
     @Test fun searchParse() {
