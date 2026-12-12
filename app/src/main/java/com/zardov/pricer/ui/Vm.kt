@@ -128,12 +128,22 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var searchStatus by mutableStateOf("")
     var searching by mutableStateOf(false)
 
-    fun runSearch(query: String, pages: Int) =
-        searchRun(listOf(query to com.zardov.pricer.core.Keys.norm(query)), pages)
+    fun runSearch(query: String, pages: Int) {
+        val key = com.zardov.pricer.core.Keys.norm(query)
+        val jobs = arrayListOf<Pair<String, String?>>(query to key)
+        // для известной позиции добавляем запросы, которые выводят на самые низкие цены
+        if (key != null) {
+            jobs.add("$key цена за метр" to key)
+            jobs.add("$key завод производитель прайс" to key)
+        }
+        searchRun(jobs, pages)
+    }
 
     /** Поиск по первым N позициям списка: для каждой свой запрос и своя цена с сайта. */
     fun runSearchItems(count: Int) {
-        val jobs = items.value.take(count).map { "купить ${it.name} оптом" to it.key }
+        val jobs = items.value.take(count).flatMap {
+            listOf("купить ${it.name} оптом" to it.key, "${it.name} цена за метр" to it.key, "${it.name} завод производитель прайс" to it.key)
+        }
         if (jobs.isEmpty()) { searchStatus = "Список позиций пуст."; return }
         searchRun(jobs, 1)
     }

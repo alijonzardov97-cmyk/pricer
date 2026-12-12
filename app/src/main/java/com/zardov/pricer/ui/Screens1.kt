@@ -108,7 +108,17 @@ fun SearchScreen(vm: AppVm) {
         if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
     }
     val sctx = androidx.compose.ui.platform.LocalContext.current
-    vm.found.sortedByDescending { it.score }.forEach { c ->
+    var sortPrice by remember { mutableStateOf(true) }
+    var onlyPriced by remember { mutableStateOf(false) }
+    if (vm.found.isNotEmpty()) {
+        Seg(listOf("Сначала дешёвые", "Сначала оптовые"), if (sortPrice) 0 else 1, { sortPrice = it == 0 })
+        ToggleRow("Только с ценой на сайте", onlyPriced, { onlyPriced = it })
+    }
+    val shown = vm.found.filter { !onlyPriced || it.price != null }.let { l ->
+        if (sortPrice) l.sortedWith(compareBy<com.zardov.pricer.core.Candidate> { it.price == null }.thenBy { it.price ?: 0.0 }.thenByDescending { it.score })
+        else l.sortedByDescending { it.score }
+    }
+    shown.forEach { c ->
         PCard(onClick = { openUrl(sctx, c.url) }) {
             Body(c.title.take(70))
             Muted(c.domain)

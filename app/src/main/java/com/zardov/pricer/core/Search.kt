@@ -198,6 +198,11 @@ object Search {
             if (v < 3.0 || v > 60000.0) null else v to m.value
         }.toList()
 
+    fun keyRegex(itemKey: String): Regex {
+        val pat = itemKey.map { c -> when { c == 'x' -> "[xх×]"; c == ' ' -> "\\s*[-]?\\s*"; c == '.' -> "[.,]"; c.isLetterOrDigit() -> c.toString(); else -> "\\" + c } }.joinToString("")
+        return Regex(pat, RegexOption.IGNORE_CASE)
+    }
+
     /** Цена за метр на сайте: рядом с названием позиции, иначе минимальная явная цена на странице. */
     fun sitePrice(text: String, itemKey: String?): Pair<Double, String>? {
         val flat = text.replace('\u00a0', ' ').replace(Regex("\\s+"), " ")
@@ -239,7 +244,20 @@ object Search {
             append(hit.url)
             if (thr != null) append(" · опт от $thr м")
         }
-        val sp = sitePrice(text, itemKey)
-        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, email, score, thr, note, sp?.first, sp?.second.orEmpty(), itemKey.orEmpty())
+        var sp = sitePrice(text, itemKey)
+        var pageUrl = hit.url
+        // Главная без цены: ищем в каталоге ссылку на нужную позицию и берём цену со страницы товара
+        if (sp == null && itemKey != null) {
+            val rx = keyRegex(itemKey)
+            val link = doc.select("a[href]").firstOrNull { a ->
+                val h = a.attr("abs:href")
+                domainOf(h) == hit.domain && h != hit.url && (rx.containsMatchIn(a.text()) || rx.containsMatchIn(java.net.URLDecoder.decode(h, "UTF-8")))
+            }?.attr("abs:href")
+            if (link != null) pageText(link)?.let { pg ->
+                val ptext = Jsoup.parse(pg.first).text()
+                sitePrice(ptext, itemKey)?.let { sp = it; pageUrl = link }
+            }
+        }
+        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, pageUrl, email, score, thr, note, sp?.first, sp?.second.orEmpty(), itemKey.orEmpty())
     }
 }
