@@ -141,6 +141,10 @@ fun KeysScreen(vm: AppVm) {
     val s = vm.s
     H("Ключи")
     PCard {
+        Muted("Tavily: бесплатный поиск, 1000 запросов в месяц (tavily.com). Если ключ указан, поиск идёт через него.")
+        SField("Ключ Tavily", { s.tavilyKey }, { s.tavilyKey = it.trim() }, password = true)
+    }
+    PCard {
         Muted("Для автопоиска (следующий этап)")
         SField("Ключ API поиска", { s.searchKey }, { s.searchKey = it.trim() }, password = true)
         SField("Идентификатор каталога", { s.searchFolder }, { s.searchFolder = it.trim() })

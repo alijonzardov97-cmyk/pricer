@@ -197,6 +197,13 @@ class CoreTest {
         assertEquals(118.33, r!!.first, 0.001)
     }
 
+    @Test fun tavilyParse() {
+        val j = "{\"query\":\"q\",\"results\":[{\"title\":\"Кабель оптом\",\"url\":\"https://kabel-opt.ru/x\",\"content\":\"Склад\",\"score\":0.9}]}"
+        val h = Search.parseTavily(j)
+        assertEquals(1, h.size)
+        assertEquals("kabel-opt.ru", h[0].domain)
+    }
+
     @Test fun searchParse() {
         val xml = "<yandexsearch><response><results><grouping><group><doc><url>https://kabel-opt.ru/catalog</url><title>Кабель <hlword>оптом</hlword></title><passages><passage>Склад в Москве</passage></passages></doc></group></grouping></results></response></yandexsearch>"
         val h = Search.parseResults(xml)

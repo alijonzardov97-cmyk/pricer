@@ -104,7 +104,7 @@ fun SearchScreen(vm: AppVm) {
         Seg(listOf("3", "5", "10"), cnt, { cnt = it })
         PBtn("Искать по позициям списка", { vm.runSearchItems(listOf(3, 5, 10)[cnt]) }, primary = false)
         if (vm.found.isNotEmpty()) PBtn("Очистить список найденных", { vm.clearFound() }, primary = false)
-        if (vm.s.searchKey.isBlank()) Muted("Ключ Яндекса не указан: поиск идёт без ключа, он менее надёжен.")
+        if (vm.s.searchKey.isBlank() && vm.s.tavilyKey.isBlank()) Muted("Ключ Яндекса не указан: поиск идёт без ключа, он менее надёжен.")
         if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
     }
     val sctx = androidx.compose.ui.platform.LocalContext.current

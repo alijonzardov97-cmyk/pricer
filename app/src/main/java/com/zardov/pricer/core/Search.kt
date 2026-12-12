@@ -76,6 +76,41 @@ object Search {
         }
     }
 
+    /** Tavily: бесплатно 1000 запросов в месяц. Возвращает до 20 результатов за запрос. */
+    fun tavily(key: String, query: String, pages: Int = 1): List<Hit> {
+        val body = JSONObject().apply {
+            put("query", query)
+            put("search_depth", "basic")
+            put("max_results", (pages * 10).coerceIn(5, 20))
+            put("include_answer", false)
+        }.toString()
+        val req = Request.Builder().url("https://api.tavily.com/search")
+            .header("Authorization", "Bearer $key")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            when {
+                resp.code == 401 || resp.code == 403 -> throw IllegalStateException("ключ Tavily не подошёл (код ${resp.code})")
+                resp.code == 429 || resp.code == 432 || resp.code == 433 -> throw IllegalStateException("лимит Tavily исчерпан (код ${resp.code})")
+                !resp.isSuccessful -> throw IllegalStateException("Tavily ответил кодом ${resp.code}: ${text.take(120)}")
+            }
+            return parseTavily(text)
+        }
+    }
+
+    fun parseTavily(json: String): List<Hit> {
+        val arr = JSONObject(json).optJSONArray("results") ?: return emptyList()
+        val out = ArrayList<Hit>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val url = o.optString("url")
+            if (url.isBlank()) continue
+            out.add(Hit(url, domainOf(url), o.optString("title"), o.optString("content").take(300)))
+        }
+        return out
+    }
+
     /** Поиск без ключа: HTML-версия DuckDuckGo. Для проб; может отказать при частых запросах. */
     fun free(query: String, page: Int = 0): List<Hit> {
         val url = "https://html.duckduckgo.com/html/?kl=ru-ru&q=" + java.net.URLEncoder.encode(query, "UTF-8") + (if (page > 0) "&s=${page * 30}" else "")
