@@ -150,7 +150,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     private fun searchRun(jobs: List<Pair<String, String?>>, pages: Int) {
         if (searching) return
-        val useTavily = s.tavilyKey.isNotBlank()
+        val tvKey = s.tavilyKey.ifBlank { s.searchKey.takeIf { it.startsWith("tvly-") } ?: "" }
+        val useTavily = tvKey.isNotBlank()
         val useKey = !useTavily && s.searchKey.isNotBlank() && s.searchFolder.isNotBlank()
         searching = true; searchStatus = if (useTavily) "Ищу через Tavily…" else if (useKey) "Ищу через Яндекс…" else "Ищу без ключа (DuckDuckGo)…"
         viewModelScope.launch {
@@ -164,7 +165,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                         jobNo++
                         try {
                             for (page in 0 until pages) {
-                                val hits = (if (useTavily) (if (page == 0) Search.tavily(s.tavilyKey, query, pages) else emptyList()) else if (useKey) Search.web(s.searchKey, s.searchFolder, query, page) else Search.free(query, page))
+                                val hits = (if (useTavily) (if (page == 0) Search.tavily(tvKey, query, pages) else emptyList()) else if (useKey) Search.web(s.searchKey, s.searchFolder, query, page) else Search.free(query, page))
                                     .filter { !Search.skipped(it.domain) && it.domain.isNotBlank() }
                                 for (h in hits) {
                                     if (!seen.add(h.domain + "|" + (itemKey ?: ""))) continue
