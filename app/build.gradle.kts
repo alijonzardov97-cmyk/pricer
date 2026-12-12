@@ -91,5 +91,6 @@ dependencies {
     implementation("com.sun.mail:android-activation:1.6.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    testImplementation("org.json:json:20231013")
     testImplementation("junit:junit:4.13.2")
 }
