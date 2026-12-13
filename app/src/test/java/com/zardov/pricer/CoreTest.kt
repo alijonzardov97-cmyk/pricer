@@ -219,4 +219,97 @@ class CoreTest {
         assertTrue(Search.optScore("Продаём оптом, прайс, ндс, со склада") >= 4)
         assertTrue(Search.skipped("www.avito.ru"))
     }
+
+    // ---------- точный разбор цены и прайс-листы ----------
+
+    @Test fun strictKeyNotPrefix() {
+        val rx = PriceParse.strictKey("КГ 4x10")
+        assertTrue(rx.containsMatchIn("Кабель КГ 4х10 цена"))
+        assertFalse(rx.containsMatchIn("Кабель КГ 4х100"))
+        assertFalse(rx.containsMatchIn("Кабель КГ 4х10,5"))
+    }
+
+    @Test fun jsonLdMeter() {
+        val html = """<html><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Кабель КГ 4х10","offers":{"@type":"Offer","price":"905.50","priceCurrency":"RUB","priceSpecification":{"@type":"UnitPriceSpecification","referenceQuantity":{"value":1,"unitCode":"MTR"}}}}</script></html>"""
+        val h = PriceParse.fromHtml(html, "КГ 4x10")!!
+        assertEquals(905.5, h.perM, 0.001); assertTrue(h.sure)
+    }
+
+    @Test fun jsonLdPer100() {
+        val html = """<script type="application/ld+json">[{"@type":"Product","name":"Провод ПВС 3х1,5","offers":{"@type":"Offer","price":2732,"priceCurrency":"RUB","priceSpecification":{"price":2732,"referenceQuantity":{"value":100,"unitCode":"MTR"}}}}]</script>"""
+        val h = PriceParse.fromHtml(html, "ПВС 3x1.5")!!
+        assertEquals(27.32, h.perM, 0.001); assertTrue(h.sure)
+    }
+
+    @Test fun jsonLdOtherItemSkipped() {
+        val html = """<script type="application/ld+json">{"@type":"Product","name":"Кабель КГ 4х100","offers":{"price":"905","priceCurrency":"RUB"}}</script>"""
+        assertNull(PriceParse.fromHtml(html, "КГ 4x10"))
+    }
+
+    @Test fun jsonLdForeignCurrencyIgnored() {
+        val html = """<script type="application/ld+json">{"@type":"Product","name":"Кабель КГ 4х10","offers":{"price":"10","priceCurrency":"USD"}}</script>"""
+        assertNull(PriceParse.fromHtml(html, "КГ 4x10"))
+    }
+
+    @Test fun jsonLdTiers() {
+        val html = """<script type="application/ld+json">{"@type":"Product","name":"КГ 4х10","offers":[
+            {"price":"950","priceCurrency":"RUB","unitText":"за м","eligibleQuantity":{"minValue":1}},
+            {"price":"905","priceCurrency":"RUB","unitText":"за м","eligibleQuantity":{"minValue":1000}}]}</script>"""
+        val h = PriceParse.fromHtml(html, "КГ 4x10")!!
+        assertEquals(905.0, h.perM, 0.001)
+        assertEquals(2, h.tiers.size)
+        assertEquals(1000, h.tiers.last().fromM)
+    }
+
+    @Test fun microdata() {
+        val html = """<div itemscope itemtype="http://schema.org/Product"><span itemprop="name">ПВС 3х1,5</span>
+            <meta itemprop="priceCurrency" content="RUB"><span itemprop="price" content="27.32">27,32 руб.</span></div>"""
+        val h = PriceParse.fromHtml(html, "ПВС 3x1.5")!!
+        assertEquals(27.32, h.perM, 0.001)
+    }
+
+    @Test fun tableWholesaleColumn() {
+        val html = """<table><tr><th>Наименование</th><th>Ед.</th><th>Цена розн., руб</th><th>Цена от 1000 м, руб</th></tr>
+            <tr><td>Кабель КГ 4х10</td><td>м</td><td>1 050,00</td><td>905,00</td></tr>
+            <tr><td>Кабель КГ 4х16</td><td>м</td><td>1 600</td><td>1 400</td></tr></table>"""
+        val h = PriceParse.fromHtml(html, "КГ 4x10")!!
+        assertEquals(905.0, h.perM, 0.001)
+        assertEquals(1000, h.tiers[0].fromM)
+    }
+
+    @Test fun tablePer100m() {
+        val html = """<table><tr><th>Марка</th><th>Цена за 100 м, руб</th></tr><tr><td>ПВС 3х1,5</td><td>2 732</td></tr></table>"""
+        val h = PriceParse.fromHtml(html, "ПВС 3x1.5")!!
+        assertEquals(27.32, h.perM, 0.001); assertTrue(h.sure)
+    }
+
+    @Test fun tableRetailOnlyIsNotSure() {
+        val html = """<table><tr><th>Название</th><th>Цена розн., руб/м</th></tr><tr><td>КГ 4х10</td><td>1 050</td></tr></table>"""
+        val h = PriceParse.fromHtml(html, "КГ 4x10")!!
+        assertEquals(1050.0, h.perM, 0.001); assertFalse(h.sure)
+    }
+
+    @Test fun priceListXlsx() {
+        val rows = listOf<List<Any?>>(
+            listOf("Наименование", "Ед.", "Цена опт, руб/м", "Цена розн., руб/м"),
+            listOf("Кабель КГ 4х10", "м", "905,00", "1000"),
+            listOf("Кабель КГ 4х16", "м", "1400", "1500")
+        )
+        val h = PriceList.fromBytes(Xlsx.write(rows), "https://x.ru/files/price.xlsx", "КГ 4x10")!!
+        assertEquals(905.0, h.perM, 0.001); assertTrue(h.sure)
+        assertTrue(h.note.startsWith("price.xlsx"))
+    }
+
+    @Test fun priceListCsvWindows1251() {
+        val csv = "Наименование;Ед.;Цена, руб/м\nКабель КГ 4х10;м;905,00\nКабель КГ 4х16;м;1400,00\n"
+        val h = PriceList.fromBytes(csv.toByteArray(charset("windows-1251")), "https://x.ru/p.csv", "КГ 4x10")!!
+        assertEquals(905.0, h.perM, 0.001)
+    }
+
+    @Test fun priceListLinks() {
+        val doc = org.jsoup.Jsoup.parse("""<a href="/a.pdf">pdf</a><a href="/docs/other.xlsx">Каталог</a><a href="/docs/price.xlsx">Скачать прайс-лист</a>""", "https://x.ru/")
+        val l = PriceList.fileLinks(doc)
+        assertEquals("https://x.ru/docs/price.xlsx", l[0])
+        assertEquals(2, l.size)
+    }
 }

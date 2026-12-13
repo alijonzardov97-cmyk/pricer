@@ -205,7 +205,11 @@ fun SearchScreen(vm: AppVm) {
                 SmallBtn("Сайт", { openUrl(sctx, c.url) })
                 if (c.email.isNotBlank()) { Spacer(Modifier.width(6.dp)); SmallBtn("Добавить", { vm.addCandidate(c) }, primary = true) }
             }
-            if (c.price != null) { Spacer(Modifier.height(4.dp)); Muted("«" + c.priceNote + "» (может быть розничной)", size = 11) }
+            if (c.price != null) {
+                Spacer(Modifier.height(4.dp))
+                val fromList = c.priceNote.startsWith("прайс-лист") || c.priceNote.startsWith("таблица") || c.priceNote.startsWith("разметка")
+                Muted("«" + c.priceNote + "»" + (if (fromList) "" else " (может быть розничной)"), size = 11)
+            }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (c.email.isBlank()) Muted("почта на сайте не найдена", size = 11, modifier = Modifier.weight(1f))
                 else Num(c.email, size = 12, modifier = Modifier.weight(1f))

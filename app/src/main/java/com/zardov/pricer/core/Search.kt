@@ -179,6 +179,30 @@ object Search {
         } catch (e: Exception) { null }
     }
 
+    /** Скачивает файл (прайс-лист) до maxBytes байт. null — не вышло или файл слишком большой. */
+    fun fetchBytes(url: String, maxBytes: Int = 5_000_000): ByteArray? {
+        return try {
+            val c = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+            val req = Request.Builder().url(url)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36").build()
+            c.newCall(req).execute().use { resp ->
+                val body = resp.body ?: return null
+                if (!resp.isSuccessful || body.contentLength() > maxBytes) return null
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16384)
+                body.byteStream().use { ins ->
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > maxBytes) return null
+                    }
+                }
+                out.toByteArray()
+            }
+        } catch (e: Exception) { null }
+    }
+
     fun findEmails(text: String, domain: String): List<String> {
         val all = emailRe.findAll(text).map { it.value.lowercase().trimEnd('.') }
             .filter { e -> junkEmail.none { e.contains(it) } && !e.matches(Regex(".*\\.(png|jpg|jpeg|gif|webp|svg)$")) }
@@ -260,7 +284,15 @@ object Search {
         return v to ("единица не указана, вероятно за метр: " + m.value.take(60))
     }
 
+    private fun hitNote(h: PriceHit): String = PriceParse.describe(h)
+
     fun inspect(hit: Hit, itemKey: String? = null): Candidate? {
+        // ссылка сразу на прайс-лист: берём цену из файла
+        if (PriceList.isFile(hit.url)) {
+            if (itemKey == null) return null
+            val h = PriceList.fromUrl(hit.url, itemKey) ?: return null
+            return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, hit.url, "", 0, h.tiers.firstOrNull()?.fromM, hit.url, h.perM, hitNote(h), itemKey)
+        }
         val first = pageText(hit.url) ?: return null
         val html = StringBuilder(first.first)
         val doc = Jsoup.parse(first.first, hit.url)
@@ -274,25 +306,45 @@ object Search {
         val emails = findEmails(text, hit.domain)
         val email = emails.firstOrNull().orEmpty()
         val score = optScore(text)
-        val thr = optThreshold(text)
-        val note = buildString {
-            append(hit.url)
-            if (thr != null) append(" · опт от $thr м")
-        }
-        var sp = sitePrice(text, itemKey)
+        var thr = optThreshold(text)
         var pageUrl = hit.url
+        var price: Double? = null
+        var priceNote = ""
+        var tiers: List<Tier> = emptyList()
+        fun setPrice(ph: PriceHit) { price = ph.perM; priceNote = hitNote(ph); tiers = ph.tiers }
+
+        // 1. разметка и таблицы, 2. текст страницы
+        val markup = PriceParse.fromHtml(first.first, itemKey)
+        val textPrice = sitePrice(text, itemKey)
+        if (markup != null && (markup.sure || textPrice == null)) setPrice(markup)
+        else if (textPrice != null) { price = textPrice.first; priceNote = textPrice.second }
+
         // Главная без цены: ищем в каталоге ссылку на нужную позицию и берём цену со страницы товара
-        if (sp == null && itemKey != null) {
+        if (price == null && itemKey != null) {
             val rx = keyRegex(itemKey)
             val link = doc.select("a[href]").firstOrNull { a ->
                 val h = a.attr("abs:href")
                 domainOf(h) == hit.domain && h != hit.url && (rx.containsMatchIn(a.text()) || rx.containsMatchIn(java.net.URLDecoder.decode(h, "UTF-8")))
             }?.attr("abs:href")
             if (link != null) pageText(link)?.let { pg ->
-                val ptext = Jsoup.parse(pg.first).text()
-                sitePrice(ptext, itemKey)?.let { sp = it; pageUrl = link }
+                val m2 = PriceParse.fromHtml(pg.first, itemKey)
+                val t2 = sitePrice(Jsoup.parse(pg.first).text(), itemKey)
+                if (m2 != null && (m2.sure || t2 == null)) { setPrice(m2); pageUrl = link }
+                else if (t2 != null) { price = t2.first; priceNote = t2.second; pageUrl = link }
             }
         }
-        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, pageUrl, email, score, thr, note, sp?.first, sp?.second.orEmpty(), itemKey.orEmpty())
+
+        // Прайс-лист на сайте: оптовая цена обычно ниже витринной
+        if (itemKey != null) {
+            val pl = try { PriceList.find(doc, hit.domain, itemKey) } catch (e: Exception) { null }
+            val cur = price
+            if (pl != null && (cur == null || pl.perM < cur)) setPrice(pl)
+        }
+        if (thr == null) thr = tiers.minOfOrNull { it.fromM }?.takeIf { it >= 20 }
+        val note = buildString {
+            append(hit.url)
+            if (thr != null) append(" · опт от $thr м")
+        }
+        return Candidate(hit.domain, hit.title.ifBlank { hit.domain }, pageUrl, email, score, thr, note, price, priceNote, itemKey.orEmpty())
     }
 }
