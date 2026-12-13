@@ -3,9 +3,9 @@ package com.zardov.pricer.core
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 
-/** Прайс-листы поставщиков: поиск ссылок на xlsx и csv, скачивание и разбор строки с нужной позицией. */
+/** Прайс-листы поставщиков: поиск ссылок на xlsx, xls и csv, скачивание и разбор строки с нужной позицией. */
 object PriceList {
-    private val fileRe = Regex("\\.(xlsx|csv)(?:[?#].*)?$", RegexOption.IGNORE_CASE)
+    private val fileRe = Regex("\\.(xlsx|xls|csv)(?:[?#].*)?$", RegexOption.IGNORE_CASE)
     private val priceWord = Regex("прайс|price", RegexOption.IGNORE_CASE)
 
     fun isFile(url: String): Boolean = fileRe.containsMatchIn(url)
@@ -54,6 +54,7 @@ object PriceList {
         val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
         when {
             isZip -> Xlsx.read(bytes)
+            XlsRead.isXls(bytes) -> XlsRead.read(bytes)
             url.lowercase().substringBefore('?').endsWith(".csv") -> parseCsv(decode(bytes))
             else -> null
         }

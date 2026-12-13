@@ -312,4 +312,23 @@ class CoreTest {
         assertEquals("https://x.ru/docs/price.xlsx", l[0])
         assertEquals(2, l.size)
     }
+
+    @Test fun priceListXls() {
+        val bytes = javaClass.getResourceAsStream("/price.xls")!!.readBytes()
+        val rows = XlsRead.read(bytes)!!
+        assertEquals(267, rows.size)
+        assertEquals("Кабель КГ 4х10", rows[3][0])
+        assertEquals("905", rows[3][3])
+        val h = PriceList.fromBytes(bytes, "https://x.ru/p.xls", "КГ 4x10")!!
+        assertEquals(905.0, h.perM, 0.001)
+        val h2 = PriceList.fromBytes(bytes, "https://x.ru/p.xls", "ПВС 3x1.5")!!
+        assertEquals(27.32, h2.perM, 0.001)
+        val h3 = PriceList.fromBytes(bytes, "https://x.ru/p.xls", "ПуГВ 1x2.5")!!
+        assertEquals(12.34, h3.perM, 0.001); assertTrue(h3.sure)
+    }
+
+    @Test fun xlsGarbageIsNull() {
+        assertNull(XlsRead.read(ByteArray(2000)))
+        assertNull(PriceList.fromBytes(ByteArray(100), "https://x.ru/p.xls", "КГ 4x10"))
+    }
 }
