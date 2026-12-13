@@ -317,8 +317,8 @@ class CoreTest {
         val bytes = javaClass.getResourceAsStream("/price.xls")!!.readBytes()
         val rows = XlsRead.read(bytes)!!
         assertEquals(267, rows.size)
-        assertEquals("Кабель КГ 4х10", rows[3][0])
-        assertEquals("905", rows[3][3])
+        assertEquals("Кабель КГ 4х10", rows[2][0])
+        assertEquals("905", rows[2][3])
         val h = PriceList.fromBytes(bytes, "https://x.ru/p.xls", "КГ 4x10")!!
         assertEquals(905.0, h.perM, 0.001)
         val h2 = PriceList.fromBytes(bytes, "https://x.ru/p.xls", "ПВС 3x1.5")!!
