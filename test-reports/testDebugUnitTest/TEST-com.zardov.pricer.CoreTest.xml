@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.zardov.pricer.CoreTest" tests="43" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:23:10" hostname="runnervm5g69j" time="0.731">
+  <properties/>
+  <testcase name="nbtParseRealLayout" classname="com.zardov.pricer.CoreTest" time="0.081"/>
+  <testcase name="noUnitIsDoubtful" classname="com.zardov.pricer.CoreTest" time="0.015"/>
+  <testcase name="letterWithDeliveryAddress" classname="com.zardov.pricer.CoreTest" time="0.025"/>
+  <testcase name="priceListXls" classname="com.zardov.pricer.CoreTest" time="0.479"/>
+  <testcase name="nbtLoose" classname="com.zardov.pricer.CoreTest" time="0.01"/>
+  <testcase name="nbtParse" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="wholeCoilByQty" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="jsonLdMeter" classname="com.zardov.pricer.CoreTest" time="0.006"/>
+  <testcase name="jsonLdTiers" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="jsonLdForeignCurrencyIgnored" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="jsonLdPer100" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="freeSearchParse" classname="com.zardov.pricer.CoreTest" time="0.005"/>
+  <testcase name="strictKeyNotPrefix" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="perCoil" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="xlsxReplyParsing" classname="com.zardov.pricer.CoreTest" time="0.006"/>
+  <testcase name="searchParse" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="sitePrice" classname="com.zardov.pricer.CoreTest" time="0.008"/>
+  <testcase name="xlsxRoundTrip" classname="com.zardov.pricer.CoreTest" time="0.038"/>
+  <testcase name="tableWholesaleColumn" classname="com.zardov.pricer.CoreTest" time="0.003"/>
+  <testcase name="microdata" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="keys" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="perKm" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="formatting" classname="com.zardov.pricer.CoreTest" time="0.003"/>
+  <testcase name="parseTextLines" classname="com.zardov.pricer.CoreTest" time="0.004"/>
+  <testcase name="tableRetailOnlyIsNotSure" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="tavilyParse" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="letterContainsRfqTag" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="priceListXlsx" classname="com.zardov.pricer.CoreTest" time="0.006"/>
+  <testcase name="vatDetect" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="siteInfo" classname="com.zardov.pricer.CoreTest" time="0.003"/>
+  <testcase name="tablePer100m" classname="com.zardov.pricer.CoreTest" time="0.002"/>
+  <testcase name="unitFromColumn" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="quotedLetterIsIgnored" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="unitFromHeader" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="implausibleStaysDoubtful" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="ratesConvert" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="priceListLinks" classname="com.zardov.pricer.CoreTest" time="0.003"/>
+  <testcase name="xlsGarbageIsNull" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="priceListCsvWindows1251" classname="com.zardov.pricer.CoreTest" time="0.004"/>
+  <testcase name="perMeterSlash" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="jsonLdOtherItemSkipped" classname="com.zardov.pricer.CoreTest" time="0.001"/>
+  <testcase name="vatConvert" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <testcase name="nbtRealJson" classname="com.zardov.pricer.CoreTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
