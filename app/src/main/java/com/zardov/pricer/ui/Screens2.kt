@@ -179,6 +179,34 @@ fun RatesScreen(vm: AppVm) {
 }
 
 @Composable
+fun AddressesScreen(vm: AppVm) {
+    var label by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
+    H("Адреса доставки")
+    Muted("Выбранный адрес подставляется в письмо поставщику: «условия и стоимость доставки по адресу …». Если адресов нет, пишется только город из профиля.", size = 13)
+    Spacer(Modifier.height(8.dp))
+    vm.addrs.forEachIndexed { i, a ->
+        PCard(onClick = { vm.selectAddress(i) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Body(a.label.ifBlank { "Адрес ${i + 1}" }, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Muted(a.text, size = 13)
+                }
+                if (i == vm.addrSel) Chip("используется", C.acc, C.accBg)
+            }
+            Text("Удалить", color = C.muted, fontSize = 12.sp, modifier = Modifier.clickable { vm.deleteAddress(i) }.padding(top = 6.dp, bottom = 2.dp))
+        }
+    }
+    if (vm.addrs.isEmpty()) Muted("Пока нет адресов.", size = 13)
+    H("Новый адрес")
+    PCard {
+        PField("Название (например, Склад в Москве)", label, { label = it })
+        PField("Адрес полностью", text, { text = it }, singleLine = false)
+        PBtn("Добавить адрес", { if (text.isNotBlank()) { vm.addAddress(label, text); label = ""; text = "" } })
+    }
+}
+
+@Composable
 fun SoundsScreen(vm: AppVm) {
     val s = vm.s
     var snd by remember { mutableStateOf(s.soundOn) }
@@ -301,6 +329,7 @@ fun AppRoot() {
                 "rates" -> RatesScreen(vm)
                 "about" -> AboutScreen(vm)
                 "sounds" -> SoundsScreen(vm)
+                "addresses" -> AddressesScreen(vm)
             }
             Spacer(Modifier.height(16.dp))
         }

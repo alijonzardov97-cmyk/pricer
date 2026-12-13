@@ -14,7 +14,8 @@ data class LetterData(
     val phone: String,
     val email: String,
     val category: String = "кабельной продукции",
-    val extraLines: List<String> = emptyList()   // доп. реквизиты в подписи (уровень «Всё»)
+    val extraLines: List<String> = emptyList(),  // доп. реквизиты в подписи (уровень «Всё»)
+    val address: String = ""                      // адрес доставки; если пуст, в письме только город
 )
 
 data class Letter(val subject: String, val body: String)
@@ -36,6 +37,9 @@ object LetterBuilder {
         ).filter { it.isNotBlank() }.joinToString("\n")
     }
 
+    private fun deliveryTo(d: LetterData): String =
+        if (d.address.isNotBlank()) "по адресу: ${d.address}" else "до ${d.city}"
+
     private fun who(d: LetterData): String {
         val inn = if (d.showInn && d.inn.isNotBlank()) " (ИНН ${d.inn})" else ""
         return d.ipName + inn
@@ -51,7 +55,7 @@ ${who(d)} рассматривает закупку $product оптовой па
 В предложении просим указать:
 1. цену за $unit с указанием «с НДС» или «без НДС» и ставки;
 2. минимальную партию и наличие на складе или срок поставки;
-3. условия и стоимость доставки до ${d.city};
+3. условия и стоимость доставки ${deliveryTo(d)};
 4. условия оплаты.
 
 Ответ можно направить в ответ на это письмо. Просим сохранить тему письма, по ней мы сопоставим предложение с запросом.
@@ -74,7 +78,7 @@ ${who(d)} осуществляет регулярные оптовые заку�
 2. «с НДС» или «без НДС» и ставку налога;
 3. наличие на складе или срок изготовления;
 4. минимальную партию и скидки от объёма;
-5. условия и стоимость доставки до ${d.city}, возможность отгрузки в ${d.countryTo};
+5. условия и стоимость доставки ${deliveryTo(d)}, возможность отгрузки в ${d.countryTo};
 6. условия оплаты.
 
 Прайс-лист в формате Excel также подойдёт. Просим сохранить тему письма, по ней мы сопоставим предложение с запросом.

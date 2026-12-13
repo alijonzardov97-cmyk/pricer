@@ -6,6 +6,11 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.zardov.pricer.core.Currency
 import com.zardov.pricer.core.LetterData
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Адрес доставки: короткое название и полный адрес. */
+data class Addr(val label: String, val text: String)
 
 /** Пара «хост + порт» почтового сервиса. */
 data class MailPreset(val name: String, val smtpHost: String, val smtpPort: Int, val imapHost: String)
@@ -63,6 +68,8 @@ class Settings(ctx: Context) {
     var quietOn: Boolean get() = bool("quietOn", false); set(v) = put("quietOn", v)
     var quietFrom: Int get() = int("quietFrom", 22); set(v) = put("quietFrom", v)
     var quietTo: Int get() = int("quietTo", 8); set(v) = put("quietTo", v)
+    var addrJson: String get() = str("addrJson"); set(v) = put("addrJson", v)
+    var addrSel: Int get() = int("addrSel", 0); set(v) = put("addrSel", v)
     var tavilyKey: String get() = str("tavilyKey"); set(v) = put("tavilyKey", v)
     var foundJson: String get() = str("foundJson"); set(v) = put("foundJson", v)
     var sendLog: String get() = str("sendLog"); set(v) = put("sendLog", v)
@@ -87,6 +94,20 @@ class Settings(ctx: Context) {
     // ручной курс НБТ (если сайт недоступен)
     var manualUsd: String get() = str("manualUsd"); set(v) = put("manualUsd", v)
     var manualRub: String get() = str("manualRub"); set(v) = put("manualRub", v)
+
+    fun addresses(): List<Addr> = try {
+        val a = JSONArray(addrJson.ifBlank { "[]" })
+        (0 until a.length()).map { val o = a.getJSONObject(it); Addr(o.optString("l"), o.optString("t")) }
+    } catch (e: Exception) { emptyList() }
+
+    fun saveAddresses(list: List<Addr>) {
+        val a = JSONArray()
+        for (x in list) a.put(JSONObject().put("l", x.label).put("t", x.text))
+        addrJson = a.toString()
+    }
+
+    /** Выбранный адрес доставки для письма; пустая строка, если адресов нет. */
+    fun deliveryAddress(): String = addresses().getOrNull(addrSel)?.text.orEmpty()
 
     fun mailPreset(): MailPreset = MailPresets.list.getOrElse(mailProvider) { MailPresets.list[0] }
 
@@ -118,7 +139,8 @@ class Settings(ctx: Context) {
             countryTo = countryTo,
             phone = phone,
             email = mailAddress,
-            extraLines = extra.filter { it.isNotBlank() }
+            extraLines = extra.filter { it.isNotBlank() },
+            address = deliveryAddress()
         )
     }
 }

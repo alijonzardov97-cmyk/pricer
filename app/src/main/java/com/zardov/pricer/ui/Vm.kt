@@ -53,6 +53,24 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun chooseTestMode(v: Boolean) { testMode = v; s.testMode = v }
     fun ruTax(): String = s.ipField("ru", "tax")
 
+    // адреса доставки
+    var addrs by mutableStateOf(s.addresses())
+    var addrSel by mutableStateOf(s.addrSel)
+    fun addAddress(label: String, text: String) {
+        val t = text.trim()
+        if (t.isBlank()) return
+        addrs = addrs + Addr(label.trim(), t)
+        s.saveAddresses(addrs)
+        if (addrs.size == 1) selectAddress(0)
+    }
+    fun deleteAddress(i: Int) {
+        if (i !in addrs.indices) return
+        addrs = addrs.filterIndexed { k, _ -> k != i }
+        s.saveAddresses(addrs)
+        selectAddress(if (addrSel > i) addrSel - 1 else if (addrSel == i) 0 else addrSel)
+    }
+    fun selectAddress(i: Int) { addrSel = i.coerceIn(0, maxOf(0, addrs.size - 1)); s.addrSel = addrSel }
+
     val items = db.items().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val suppliers = db.suppliers().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val unsent = db.suppliers().unsentCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)

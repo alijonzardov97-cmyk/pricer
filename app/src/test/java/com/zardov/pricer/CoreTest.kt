@@ -331,4 +331,17 @@ class CoreTest {
         assertNull(XlsRead.read(ByteArray(2000)))
         assertNull(PriceList.fromBytes(ByteArray(100), "https://x.ru/p.xls", "КГ 4x10"))
     }
+
+    @Test fun letterWithDeliveryAddress() {
+        val d = LetterData(
+            ipName = "ИП Иванов", inn = "1234567890", personName = "Иван", position = "директор",
+            city = "Душанбе", countryTo = "Таджикистан", phone = "+992", email = "a@b.c",
+            address = "г. Москва, ул. Складская, 5, склад 3"
+        )
+        val list = LetterBuilder.list(1, d, 5)
+        assertTrue(list.body.contains("доставки по адресу: г. Москва, ул. Складская, 5, склад 3"))
+        assertFalse(list.body.contains("до Душанбе"))
+        val one = LetterBuilder.single(2, d, "КГ 4х10", "1000 м", "метр")
+        assertTrue(one.body.contains("доставки по адресу: г. Москва"))
+    }
 }

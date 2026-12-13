@@ -299,6 +299,7 @@ fun MoreScreen(vm: AppVm) {
     listOf(
         "Позиции для запросов" to "items",
         "Профиль и письмо" to "profile",
+        "Адреса доставки" to "addresses",
         "Карточки ИП" to "ipcards",
         "Почта и рассылка" to "mail",
         "Курсы НБТ" to "rates",
@@ -359,6 +360,15 @@ fun RequestsScreen(vm: AppVm) {
         if (vm.testMode) Chip("пробный режим: письма не уходят", C.acc, C.accBg)
         if (vm.sendLog.isNotBlank()) { Spacer(Modifier.height(6.dp)); Muted(vm.sendLog) }
         if (vm.status.isNotBlank()) { Spacer(Modifier.height(6.dp)); Muted(vm.status) }
+    }
+    PCard(onClick = { vm.go("addresses") }) {
+        Muted("Адрес доставки в письме")
+        val cur = vm.addrs.getOrNull(vm.addrSel)
+        if (cur != null) {
+            Body(cur.label.ifBlank { cur.text.take(40) })
+            Muted(cur.text, size = 12)
+        } else Body("не задан, в письме только город «" + vm.s.city + "»", color = C.acc)
+        Muted("Нажмите, чтобы выбрать или добавить адрес", size = 11)
     }
     PBtn("Показать письмо, которое уйдёт", { vm.previewLetter() }, primary = false)
     vm.preview?.let { p -> PCard { Muted(p, size = 13) ; PBtn("Скрыть", { vm.preview = null }, primary = false) } }
