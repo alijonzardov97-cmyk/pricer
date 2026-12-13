@@ -1,6 +1,12 @@
 package com.zardov.pricer.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
 import com.zardov.pricer.core.Currency
 import com.zardov.pricer.core.Fmt
 import com.zardov.pricer.core.VatStatus
@@ -39,16 +47,40 @@ fun HomeScreen(vm: AppVm) {
     val unsent by vm.unsent.collectAsState()
     val waiting by vm.waiting.collectAsState()
     val quotes by vm.quotes.collectAsState()
+    val rfqs by vm.rfqs.collectAsState()
     val groups = remember(quotes, vm.vatMode) { Calc.group(quotes, vm.vatMode, vm.ruTax()) }
     val doubt = quotes.count { !it.confirmed && !Calc.eligible(it) }
+    val offers = vm.siteOffers()
     H("Главная")
-    PCard {
-        Line("Позиций в списке", "${items.size}")
-        Line("Поставщиков", "${sup.size}")
-        Line("Ждут запроса", "$unsent")
-        Line("Ждём ответа", "$waiting")
-        Line("Цен получено", "${quotes.size}")
-        Line("Позиций с лучшей ценой", "${groups.count { it.best != null }}")
+    val hero = groups.firstOrNull { it.best != null }
+    val cheapSite = offers.minByOrNull { it.price }
+    val unitText = if (vm.perKm) "за 1000 м" else "за метр"
+    val shape = RoundedCornerShape(16.dp)
+    if (hero != null || cheapSite != null) {
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(C.card)
+                .border(BorderStroke(1.dp, C.acc), shape).clickable { vm.tab("compare") }.padding(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Muted(if (hero != null) "Лучшая цена сейчас" else "Самая низкая цена на сайтах (ориентир)", Modifier.weight(1f))
+                if (hero != null) Chip("лучшая", C.good, C.goodBg)
+            }
+            Spacer(Modifier.height(6.dp))
+            if (hero != null) {
+                Num(money(vm, hero.best!!.perM), color = C.acc, size = 26)
+                Muted("$unitText · ${hero.itemName} · ${hero.best!!.row.supplierName}")
+            } else {
+                Num(money(vm, cheapSite!!.price), color = C.acc, size = 26)
+                Muted("$unitText · ${cheapSite.name.take(40)}")
+            }
+        }
+    } else if (sup.isEmpty() && rfqs.isEmpty()) {
+        Empty(Icons.Filled.Search, "Начните с поиска поставщиков", "Найдите сайты с ценами за метр и почтой, добавьте их и отправьте запрос.", "Найти поставщиков") { vm.tab("search") }
+    }
+    val answered = rfqs.count { it.status == "answered" || it.status == "needs_review" }
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Tile("Ответов", "$answered", C.good, Modifier.weight(1f), "из ${rfqs.size} запросов")
+        Tile("1 USD", vm.rates.usdTjs?.let { Fmt.num(it, 4) } ?: "—", C.text, Modifier.weight(1f), "сомони, НБТ")
     }
     vm.newVersion?.let { v ->
         PCard(onClick = { vm.go("about") }) {
@@ -65,11 +97,25 @@ fun HomeScreen(vm: AppVm) {
         Body("Нужно проверить цен: $doubt", color = C.bad)
         Muted("Неясные единицы или НДС. Откройте запросы и подтвердите вручную.")
     }
+    PCard {
+        Line("Позиций в списке", "${items.size}")
+        Line("Поставщиков", "${sup.size}")
+        Line("Ждут запроса", "$unsent")
+        Line("Ждём ответа", "$waiting")
+    }
     val bests = groups.filter { it.best != null }.take(5)
     if (bests.isNotEmpty()) {
         H("Лучшие цены сейчас")
-        PCard {
-            bests.forEach { g -> Line(g.itemName + " · " + g.best!!.row.supplierName, money(vm, g.best!!.perM)) }
+        bests.forEach { g ->
+            PCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Body(g.itemName, weight = FontWeight.Medium)
+                        Muted(g.best!!.row.supplierName)
+                    }
+                    Num(money(vm, g.best!!.perM), color = C.good, size = 15)
+                }
+            }
         }
     }
     PBtn("Запросы поставщикам", { vm.go("requests") })
@@ -82,10 +128,35 @@ fun SearchScreen(vm: AppVm) {
     var query by remember { mutableStateOf("кабель оптом со склада") }
     var pages by remember { mutableStateOf(1) }
     var menu by remember { mutableStateOf(false) }
+    var filters by remember { mutableStateOf(false) }
+    var sortPrice by remember { mutableStateOf(true) }
+    var onlyPriced by remember { mutableStateOf(false) }
+    var cnt by remember { mutableStateOf(1) }
+    val sctx = androidx.compose.ui.platform.LocalContext.current
     H("Поиск поставщиков")
     PCard {
         PField("Что искать", query, { query = it })
-        androidx.compose.foundation.layout.Box {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PBtn(if (vm.searching) "Идёт поиск…" else "Найти", { vm.runSearch(query, pages) }) }
+            SmallBtn(if (filters) "Фильтры ▴" else "Фильтры ▾", { filters = !filters })
+        }
+        if (vm.searching) {
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { vm.searchProgress }, color = C.acc, trackColor = C.line,
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+            )
+        }
+        if (vm.searchStatus.isNotBlank()) { Spacer(Modifier.height(4.dp)); Muted(vm.searchStatus, size = 12) }
+        if (vm.s.searchKey.isBlank() && vm.s.tavilyKey.isBlank()) Muted("Ключ поиска не указан: поиск идёт без ключа, он менее надёжен.", size = 11)
+    }
+    if (filters) PCard {
+        Muted("Сортировка")
+        Seg(listOf("Сначала дешёвые", "Сначала оптовые"), if (sortPrice) 0 else 1, { sortPrice = it == 0 })
+        ToggleRow("Только с ценой на сайте", onlyPriced, { onlyPriced = it })
+        Muted("Страниц выдачи")
+        Seg(listOf("1", "2", "3"), pages - 1, { pages = it + 1 })
+        Box {
             PBtn("Подставить позицию из списка", { menu = true }, primary = false)
             androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 items.forEach { it2 ->
@@ -96,48 +167,50 @@ fun SearchScreen(vm: AppVm) {
                 }
             }
         }
-        Muted("Страниц выдачи")
-        Seg(listOf("1", "2", "3"), pages - 1, { pages = it + 1 })
-        PBtn(if (vm.searching) "Идёт поиск…" else "Найти", { vm.runSearch(query, pages) })
-        var cnt by remember { mutableStateOf(1) }
-        Muted("Или искать сразу по позициям списка (первые 3 / 5 / 10)")
+        Muted("Искать сразу по позициям списка (первые 3 / 5 / 10)")
         Seg(listOf("3", "5", "10"), cnt, { cnt = it })
         PBtn("Искать по позициям списка", { vm.runSearchItems(listOf(3, 5, 10)[cnt]) }, primary = false)
         if (vm.found.isNotEmpty()) PBtn("Очистить список найденных", { vm.clearFound() }, primary = false)
-        if (vm.s.searchKey.isBlank() && vm.s.tavilyKey.isBlank()) Muted("Ключ Яндекса не указан: поиск идёт без ключа, он менее надёжен.")
-        if (vm.searchStatus.isNotBlank()) Muted(vm.searchStatus, size = 13)
-    }
-    val sctx = androidx.compose.ui.platform.LocalContext.current
-    var sortPrice by remember { mutableStateOf(true) }
-    var onlyPriced by remember { mutableStateOf(false) }
-    if (vm.found.isNotEmpty()) {
-        Seg(listOf("Сначала дешёвые", "Сначала оптовые"), if (sortPrice) 0 else 1, { sortPrice = it == 0 })
-        ToggleRow("Только с ценой на сайте", onlyPriced, { onlyPriced = it })
     }
     val shown = vm.found.filter { !onlyPriced || it.price != null }.let { l ->
         if (sortPrice) l.sortedWith(compareBy<com.zardov.pricer.core.Candidate> { it.price == null }.thenBy { it.price ?: 0.0 }.thenByDescending { it.score })
         else l.sortedByDescending { it.score }
     }
-    shown.forEach { c ->
+    if (vm.found.isEmpty() && !vm.searching) {
+        Empty(Icons.Filled.Search, "Пока нет кандидатов", "Введите запрос и нажмите «Найти». Сайты с ценой и почтой появятся здесь.")
+    }
+    shown.forEachIndexed { idx, c ->
         PCard(onClick = { openUrl(sctx, c.url) }) {
-            Body(c.title.take(70))
-            Muted(c.domain)
-            if (c.itemKey.isNotBlank()) Muted("позиция: " + (items.firstOrNull { it.key == c.itemKey }?.name ?: c.itemKey), size = 12)
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("опт: ${c.score}/6", if (c.score >= 3) C.acc else C.muted, if (c.score >= 3) C.accBg else C.grayBg)
-                c.optMin?.let { Chip("от $it м", C.soft, C.grayBg) }
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Body(c.domain, weight = FontWeight.Medium)
+                    Muted(c.title.take(60))
+                    if (c.itemKey.isNotBlank()) Muted("позиция: " + (items.firstOrNull { it.key == c.itemKey }?.name ?: c.itemKey), size = 11)
+                }
+                Spacer(Modifier.width(8.dp))
+                if (c.price != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Num(money(vm, c.price), color = C.acc, size = 16)
+                        Muted(if (vm.perKm) "за 1000 м" else "за метр", size = 11)
+                    }
+                } else Muted("нет цены", size = 12)
             }
-            Spacer(Modifier.height(4.dp))
-            if (c.price != null) {
-                Num("на сайте: от " + money(vm, c.price), color = C.acc, size = 13)
-                Muted("«" + c.priceNote + "» (может быть розничной)", size = 11)
-            } else Muted("цена на сайте не найдена", size = 12)
-            if (c.email.isBlank()) Muted("почта не найдена на сайте", size = 13)
-            else Num(c.email, size = 13)
-            if (c.email.isNotBlank()) PBtn("Добавить в поставщики", { vm.addCandidate(c) })
-            PBtn("Открыть сайт", { openUrl(sctx, c.url) }, primary = false)
-            PBtn("Убрать", { vm.dropCandidate(c) }, primary = false)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (idx == 0 && sortPrice && c.price != null) Chip("дешевле всех", C.good, C.goodBg)
+                    Chip("опт ${c.score}/6", if (c.score >= 3) C.acc else C.muted, if (c.score >= 3) C.accBg else C.grayBg)
+                    c.optMin?.let { Chip("от $it м", C.soft, C.grayBg) }
+                }
+                SmallBtn("Сайт", { openUrl(sctx, c.url) })
+                if (c.email.isNotBlank()) { Spacer(Modifier.width(6.dp)); SmallBtn("Добавить", { vm.addCandidate(c) }, primary = true) }
+            }
+            if (c.price != null) { Spacer(Modifier.height(4.dp)); Muted("«" + c.priceNote + "» (может быть розничной)", size = 11) }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (c.email.isBlank()) Muted("почта на сайте не найдена", size = 11, modifier = Modifier.weight(1f))
+                else Num(c.email, size = 12, modifier = Modifier.weight(1f))
+                Text("Убрать", color = C.muted, fontSize = 12.sp, modifier = Modifier.clickable { vm.dropCandidate(c) }.padding(6.dp))
+            }
         }
     }
 }
@@ -175,7 +248,8 @@ fun CompareScreen(vm: AppVm) {
         H("Ответы поставщиков")
     }
     if (groups.isEmpty()) {
-        PCard { Body("Пока нет ответов с ценами."); Muted("Когда поставщики ответят, здесь появятся полосы цен.") }
+        if (offers.isEmpty()) Empty(IconBars, "Пока нечего сравнивать", "Когда поставщики ответят или в поиске найдутся цены на сайтах, здесь появятся полосы цен.", "Найти поставщиков") { vm.tab("search") }
+        else PCard { Body("Пока нет ответов с ценами."); Muted("Когда поставщики ответят, здесь появятся полосы цен.") }
         return
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -287,6 +361,7 @@ fun RequestsScreen(vm: AppVm) {
     PBtn("Остановить рассылку", { vm.stopSending() }, primary = false)
     PBtn(if (vm.busy) "Проверяю…" else "Проверить почту (ответы)", { if (!vm.busy) vm.checkMail() }, primary = false)
     H("Отправленные")
+    if (rfqs.isEmpty()) Empty(Icons.Filled.Email, "Пока нет запросов", "Добавьте поставщиков и начните рассылку. Ответы появятся здесь.", "Найти поставщиков") { vm.tab("search") }
     rfqs.forEach { r ->
         val (label, cols) = statusRu(r.status)
         PCard(onClick = { vm.go("rfq", r.id) }) {

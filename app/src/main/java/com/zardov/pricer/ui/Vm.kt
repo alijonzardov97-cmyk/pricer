@@ -44,6 +44,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf(false)
     var sendLog by mutableStateOf(s.sendLog)
     var preview by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<Toast?>(null)
 
     fun chooseCurrency(c: Currency) { currency = c; s.currency = c }
     fun choosePerKm(v: Boolean) { perKm = v; s.perKm = v }
@@ -127,6 +128,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     val found = mutableStateListOf<Candidate>()
     var searchStatus by mutableStateOf("")
     var searching by mutableStateOf(false)
+    var searchProgress by mutableStateOf(0f)
 
     fun runSearch(query: String, pages: Int) {
         val key = com.zardov.pricer.core.Keys.norm(query)
@@ -153,7 +155,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val tvKey = s.tavilyKey.ifBlank { s.searchKey.takeIf { it.startsWith("tvly-") } ?: "" }
         val useTavily = tvKey.isNotBlank()
         val useKey = !useTavily && s.searchKey.isNotBlank() && s.searchFolder.isNotBlank()
-        searching = true; searchStatus = if (useTavily) "Ищу через Tavily…" else if (useKey) "Ищу через Яндекс…" else "Ищу без ключа (DuckDuckGo)…"
+        searching = true; searchProgress = 0f; searchStatus = if (useTavily) "Ищу через Tavily…" else if (useKey) "Ищу через Яндекс…" else "Ищу без ключа (DuckDuckGo)…"
         viewModelScope.launch {
             try {
                 val known = suppliers.value.map { it.email }.toSet()
@@ -163,6 +165,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     for ((query, itemKey) in jobs) {
                         jobNo++
+                        searchProgress = (jobNo - 1f) / jobs.size
                         try {
                             for (page in 0 until pages) {
                                 val hits = (if (useTavily) (if (page == 0) Search.tavily(tvKey, query, pages) else emptyList()) else if (useKey) Search.web(s.searchKey, s.searchFolder, query, page) else Search.free(query, page))
@@ -183,6 +186,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 }
+                searchProgress = 1f
                 searchStatus = "Готово. Проверено сайтов: $checked, кандидатов в списке: ${found.size}"
             } catch (e: Exception) {
                 searchStatus = "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
@@ -217,9 +221,14 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun addCandidate(c: Candidate) = viewModelScope.launch {
         if (c.email.isBlank()) return@launch
-        db.suppliers().insert(Supplier(name = c.title.take(80), email = c.email, country = "RU", notes = c.note, optScore = c.score,
+        val id = db.suppliers().insert(Supplier(name = c.title.take(80), email = c.email, country = "RU", notes = c.note, optScore = c.score,
             site = c.url, sitePrice = c.price, sitePriceNote = c.priceNote, sitePriceKey = c.itemKey))
         found.remove(c); saveFound()
+        val undo: (() -> Unit)? = if (id > 0) ({
+            viewModelScope.launch { db.suppliers().delete(id); found.add(c); saveFound() }
+            Unit
+        }) else null
+        toast = Toast(if (id > 0) "Поставщик добавлен" else "Такой поставщик уже есть", undo)
     }
 
     fun dropCandidate(c: Candidate) { found.remove(c); saveFound() }

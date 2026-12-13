@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -270,16 +274,17 @@ fun AppRoot() {
             }
             Spacer(Modifier.height(16.dp))
         }
+        ToastBar(vm)
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(C.line))
         Row(Modifier.fillMaxWidth().background1().padding(top = 6.dp, bottom = 8.dp)) {
             titles.forEach { (k, t) ->
                 val on = (vm.stack.first().name == k)
                 val col = if (on) C.acc else C.muted
                 val icon = when (k) {
-                    "home" -> androidx.compose.material.icons.Icons.Filled.Home
-                    "search" -> androidx.compose.material.icons.Icons.Filled.Search
+                    "home" -> Icons.Filled.Home
+                    "search" -> Icons.Filled.Search
                     "compare" -> IconBars
-                    else -> androidx.compose.material.icons.Icons.Filled.Menu
+                    else -> Icons.Filled.Menu
                 }
                 Column(Modifier.weight(1f).clickable { vm.tab(k) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Icon(icon, contentDescription = t, tint = col, modifier = Modifier.size(24.dp))
