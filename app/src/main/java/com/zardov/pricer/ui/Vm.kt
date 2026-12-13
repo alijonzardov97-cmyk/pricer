@@ -111,12 +111,20 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun deleteSupplier(id: Long) = viewModelScope.launch { db.suppliers().delete(id) }
 
+    /** Звук вместе с заметной подписью, чтобы было понятно, к какому событию он относится. */
+    private fun announce(kind: Notifier.Kind, text: String, ignoreQuiet: Boolean = false) {
+        toast = Toast(text)
+        Notifier.play(getApplication(), kind, ignoreQuiet)
+    }
+
     fun checkMail() = viewModelScope.launch {
         busy = true; status = "Проверяю почту…"
         val r = repo.fetchReplies()
         status = if (r.error != null) "Ошибка: ${r.error}"
         else "Писем: ${r.messages}, новых ответов: ${r.newReplies}, цен найдено: ${r.quotes}, на проверку: ${r.review}"
-        Notifier.play(getApplication(), if (r.error != null) Notifier.Kind.ERROR else if (r.newReplies > 0) Notifier.Kind.REPLY else Notifier.Kind.DONE)
+        if (r.error != null) announce(Notifier.Kind.ERROR, "Ошибка проверки почты")
+        else if (r.newReplies > 0) announce(Notifier.Kind.REPLY, "Новых ответов от поставщиков: ${r.newReplies}")
+        else announce(Notifier.Kind.DONE, "Почта проверена, новых ответов нет")
         busy = false
     }
 
@@ -208,10 +216,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 searchProgress = 1f
                 searchStatus = "Готово. Проверено сайтов: $checked, кандидатов в списке: ${found.size}"
-                Notifier.play(getApplication(), Notifier.Kind.DONE)
+                announce(Notifier.Kind.DONE, "Поиск завершён: кандидатов ${found.size}")
             } catch (e: Exception) {
                 searchStatus = "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
-                Notifier.play(getApplication(), Notifier.Kind.ERROR)
+                announce(Notifier.Kind.ERROR, "Ошибка поиска")
             }
             searching = false
         }
@@ -299,7 +307,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun demoNotify() {
         val app = getApplication<Application>()
         Notifier.notify(app, Notifier.Kind.REPLY, "Ответил Элкаб", "КГ 4х10: 905 ₽/м, на 5,6% ниже следующей цены (демо)", 1002, ignoreQuiet = true)
-        Notifier.play(app, Notifier.Kind.REPLY, ignoreQuiet = true)
+        announce(Notifier.Kind.REPLY, "Звук: ответ поставщика (пример)", ignoreQuiet = true)
         status = "Уведомление и звук отправлены. Если ничего не слышно, проверьте громкость уведомлений и разрешение на уведомления для Прайсера."
     }
 
@@ -307,8 +315,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         status = "Играю: ответ, поиск завершён, ошибка"
         for (k in Notifier.Kind.values()) {
-            Notifier.play(app, k, ignoreQuiet = true)
-            kotlinx.coroutines.delay(900)
+            val name = when (k) {
+                Notifier.Kind.REPLY -> "Звук: ответ поставщика"
+                Notifier.Kind.DONE -> "Звук: поиск завершён"
+                Notifier.Kind.ERROR -> "Звук: ошибка"
+            }
+            announce(k, name, ignoreQuiet = true)
+            kotlinx.coroutines.delay(1500)
         }
         status = "Звуки проиграны."
     }
@@ -333,7 +346,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             }
         }
         status = "Демо-данные загружены: три выдуманных поставщика с ценами. Письма им не уходят."
-        Notifier.play(getApplication(), Notifier.Kind.DONE)
+        announce(Notifier.Kind.DONE, "Демо-данные загружены")
     }
 
     fun demoClear() = viewModelScope.launch {
