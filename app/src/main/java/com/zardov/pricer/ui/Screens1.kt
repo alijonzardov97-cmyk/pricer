@@ -125,7 +125,7 @@ fun HomeScreen(vm: AppVm) {
 @Composable
 fun SearchScreen(vm: AppVm) {
     val items by vm.items.collectAsState()
-    var query by remember { mutableStateOf("кабель оптом со склада") }
+    var query by remember { mutableStateOf("") }
     var pages by remember { mutableStateOf(1) }
     var menu by remember { mutableStateOf(false) }
     var filters by remember { mutableStateOf(false) }
@@ -136,6 +136,7 @@ fun SearchScreen(vm: AppVm) {
     H("Поиск поставщиков")
     PCard {
         PField("Что искать", query, { query = it })
+        Hints(vm.history + items.map { it.name }, query) { query = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { PBtn(if (vm.searching) "Идёт поиск…" else "Найти", { vm.runSearch(query, pages) }) }
             SmallBtn(if (filters) "Фильтры ▴" else "Фильтры ▾", { filters = !filters })
@@ -320,6 +321,7 @@ fun SuppliersScreen(vm: AppVm) {
     H("Поставщики")
     PCard {
         PField("Название", name, { name = it })
+        Hints(sup.map { it.name }, name) { name = it }
         PField("Почта для запросов", email, { email = it }, keyboard = androidx.compose.ui.text.input.KeyboardType.Email)
         Seg(listOf("Россия", "Другая страна"), if (ru) 0 else 1, { ru = it == 0 })
         PBtn("Добавить", { vm.addSupplier(name, email, if (ru) "RU" else "OTHER"); name = ""; email = "" })

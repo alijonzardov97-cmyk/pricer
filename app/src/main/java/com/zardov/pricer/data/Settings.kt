@@ -68,6 +68,13 @@ class Settings(ctx: Context) {
     var quietOn: Boolean get() = bool("quietOn", false); set(v) = put("quietOn", v)
     var quietFrom: Int get() = int("quietFrom", 22); set(v) = put("quietFrom", v)
     var quietTo: Int get() = int("quietTo", 8); set(v) = put("quietTo", v)
+    var queryHistory: String get() = str("queryHistory"); set(v) = put("queryHistory", v)
+    fun history(): List<String> = queryHistory.split("\n").filter { it.isNotBlank() }
+    fun addHistory(q: String) {
+        val t = q.trim()
+        if (t.isBlank()) return
+        queryHistory = (listOf(t) + history().filter { !it.equals(t, true) }).take(40).joinToString("\n")
+    }
     var addrJson: String get() = str("addrJson"); set(v) = put("addrJson", v)
     var addrSel: Int get() = int("addrSel", 0); set(v) = put("addrSel", v)
     var tavilyKey: String get() = str("tavilyKey"); set(v) = put("tavilyKey", v)

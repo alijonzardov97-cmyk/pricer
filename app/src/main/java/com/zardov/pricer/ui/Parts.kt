@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -84,6 +86,26 @@ fun ToastBar(vm: AppVm) {
         t.undo?.let { u ->
             Text("Отменить", color = C.acc, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable { u(); vm.toast = null }.padding(start = 12.dp))
+        }
+    }
+}
+
+
+/** Подсказки под полем ввода: только из данных самого пользователя. */
+@Composable
+fun Hints(options: List<String>, typed: String, onPick: (String) -> Unit) {
+    val t = typed.trim()
+    val list = options.filter { it.isNotBlank() && !it.equals(t, true) && (t.isEmpty() || it.contains(t, true)) }
+        .distinct().take(8)
+    if (list.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        list.forEach {
+            val shape = RoundedCornerShape(14.dp)
+            Text(
+                it, color = C.text, fontSize = 13.sp, maxLines = 1,
+                modifier = Modifier.clip(shape).background(C.card).border(BorderStroke(1.dp, C.line), shape)
+                    .clickable { onPick(it) }.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
         }
     }
 }

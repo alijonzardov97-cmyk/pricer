@@ -123,6 +123,7 @@ fun ItemsScreen(vm: AppVm) {
     H("Позиции для запросов")
     PCard {
         PField("Название (например, КГ 4х10)", name, { name = it })
+        Hints(vm.history, name) { name = it }
         PField("Количество, м", qty, { qty = it }, keyboard = KeyboardType.Number)
         PBtn("Добавить позицию", { vm.addItem(name, qty.toIntOrNull() ?: 1000); name = "" })
         Muted("Разбор цен из текста писем лучше всего работает для кабелей КГ, ПВС, ПуГВ. Для других товаров цены можно подтверждать вручную.", size = 11)

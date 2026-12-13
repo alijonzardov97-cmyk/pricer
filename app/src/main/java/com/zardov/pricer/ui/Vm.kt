@@ -155,10 +155,14 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     // ---------- автопоиск ----------
     val found = mutableStateListOf<Candidate>()
     var searchStatus by mutableStateOf("")
+    var history by mutableStateOf(s.history())
     var searching by mutableStateOf(false)
     var searchProgress by mutableStateOf(0f)
 
     fun runSearch(query: String, pages: Int) {
+        if (query.isBlank()) { toast = Toast("Введите, что искать"); return }
+        s.addHistory(query)
+        history = s.history()
         val key = com.zardov.pricer.core.Keys.norm(query)
         val jobs = arrayListOf<Pair<String, String?>>(query to key)
         // для известной позиции добавляем запросы, которые выводят на самые низкие цены
