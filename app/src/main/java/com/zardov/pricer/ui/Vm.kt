@@ -15,6 +15,7 @@ import com.zardov.pricer.core.Search
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.zardov.pricer.data.*
+import com.zardov.pricer.work.Notifier
 import com.zardov.pricer.work.SendWork
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -97,6 +98,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val r = repo.fetchReplies()
         status = if (r.error != null) "Ошибка: ${r.error}"
         else "Писем: ${r.messages}, новых ответов: ${r.newReplies}, цен найдено: ${r.quotes}, на проверку: ${r.review}"
+        Notifier.play(getApplication(), if (r.error != null) Notifier.Kind.ERROR else if (r.newReplies > 0) Notifier.Kind.REPLY else Notifier.Kind.DONE)
         busy = false
     }
 
@@ -188,8 +190,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 searchProgress = 1f
                 searchStatus = "Готово. Проверено сайтов: $checked, кандидатов в списке: ${found.size}"
+                Notifier.play(getApplication(), Notifier.Kind.DONE)
             } catch (e: Exception) {
                 searchStatus = "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
+                Notifier.play(getApplication(), Notifier.Kind.ERROR)
             }
             searching = false
         }
@@ -272,6 +276,56 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
     fun deleteItem(id: Long) = viewModelScope.launch { db.items().delete(id) }
     fun setItemQty(id: Long, qty: Int) = viewModelScope.launch { db.items().setQty(id, qty.coerceAtLeast(1)) }
+
+    // ---------- проверка звуков и демо-данные ----------
+    fun demoNotify() {
+        val app = getApplication<Application>()
+        Notifier.notify(app, Notifier.Kind.REPLY, "Ответил Элкаб", "КГ 4х10: 905 ₽/м, на 5,6% ниже следующей цены (демо)", 1002, ignoreQuiet = true)
+        Notifier.play(app, Notifier.Kind.REPLY, ignoreQuiet = true)
+        status = "Уведомление и звук отправлены. Если ничего не слышно, проверьте громкость уведомлений и разрешение на уведомления для Прайсера."
+    }
+
+    fun demoSounds() = viewModelScope.launch {
+        val app = getApplication<Application>()
+        status = "Играю: ответ, поиск завершён, ошибка"
+        for (k in Notifier.Kind.values()) {
+            Notifier.play(app, k, ignoreQuiet = true)
+            kotlinx.coroutines.delay(900)
+        }
+        status = "Звуки проиграны."
+    }
+
+    fun demoLoad() = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            if (db.items().count() == 0) repo.seedItems()
+            val its = db.items().allOnce().take(3)
+            val now = System.currentTimeMillis()
+            val names = listOf("Демо: Элкаб", "Демо: КабельТорг", "Демо: ЭТМ")
+            val factors = listOf(1.0, 1.06, 1.20)
+            for ((i, n) in names.withIndex()) {
+                val sid = db.suppliers().insert(Supplier(name = n, email = "demo${i + 1}@demo.invalid", country = "RU", optScore = 5 - i))
+                if (sid <= 0) continue
+                val rid = db.rfqs().insert(Rfq(supplierId = sid, ipCountry = "RU", sentAt = now - 86_400_000L * (i + 1), status = if (i == 2) "sent" else "answered"))
+                if (i == 2) continue
+                for ((j, it2) in its.withIndex()) {
+                    val base = when (j) { 0 -> 905.0; 1 -> 27.32; else -> 150.0 }
+                    db.quotes().upsert(Quote(rfqId = rid, itemId = it2.id, perM = Math.round(base * factors[i] * 100) / 100.0, vatStatus = "WITHOUT", vatRate = 22.0,
+                        confident = true, rawText = "демо: цена из выдуманного письма", receivedAt = now - 3_600_000L * (i + 1)))
+                }
+            }
+        }
+        status = "Демо-данные загружены: три выдуманных поставщика с ценами. Письма им не уходят."
+        Notifier.play(getApplication(), Notifier.Kind.DONE)
+    }
+
+    fun demoClear() = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            db.quotes().deleteDemo()
+            db.rfqs().deleteDemo()
+            db.suppliers().deleteDemo()
+        }
+        status = "Демо-данные удалены. Остальные данные не тронуты."
+    }
 
     // ---------- тестовое письмо себе ----------
     fun testToSelf() = viewModelScope.launch {

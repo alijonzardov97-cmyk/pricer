@@ -160,6 +160,9 @@ interface SupplierDao {
 
     @Query("SELECT * FROM suppliers WHERE id = :id")
     suspend fun byId(id: Long): Supplier?
+
+    @Query("DELETE FROM suppliers WHERE email LIKE '%@demo.invalid'")
+    suspend fun deleteDemo()
 }
 
 @Dao
@@ -193,6 +196,9 @@ interface RfqDao {
 
     @Query("SELECT COUNT(*) FROM rfqs WHERE status = 'sent'")
     fun waitingCount(): Flow<Int>
+
+    @Query("DELETE FROM rfqs WHERE supplierId IN (SELECT id FROM suppliers WHERE email LIKE '%@demo.invalid')")
+    suspend fun deleteDemo()
 }
 
 @Dao
@@ -219,6 +225,9 @@ interface QuoteDao {
 
     @Query("SELECT COUNT(*) FROM quotes WHERE rfqId = :rfqId")
     suspend fun countForRfq(rfqId: Long): Int
+
+    @Query("DELETE FROM quotes WHERE rfqId IN (SELECT r.id FROM rfqs r JOIN suppliers s ON s.id = r.supplierId WHERE s.email LIKE '%@demo.invalid')")
+    suspend fun deleteDemo()
 }
 
 @Dao

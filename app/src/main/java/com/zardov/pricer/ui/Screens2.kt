@@ -108,7 +108,7 @@ fun MailScreen(vm: AppVm) {
         SField("Отправлять до часа", { s.windowTo.toString() }, { s.windowTo = it.toIntOrNull()?.coerceIn(1, 24) ?: 17 }, KeyboardType.Number)
         ToggleRow("Пробный режим (письма не уходят)", vm.testMode, { vm.chooseTestMode(it) })
         var auto by remember { mutableStateOf(s.autoCheck) }
-        ToggleRow("Раз в час проверять ответы и уведомлять", auto, {
+        ToggleRow("Раз в 15 минут проверять ответы и уведомлять", auto, {
             auto = it; s.autoCheck = it
             com.zardov.pricer.work.MailWork.schedule(vm.getApplication(), it)
         })
@@ -179,6 +179,35 @@ fun RatesScreen(vm: AppVm) {
 }
 
 @Composable
+fun SoundsScreen(vm: AppVm) {
+    val s = vm.s
+    var snd by remember { mutableStateOf(s.soundOn) }
+    var vib by remember { mutableStateOf(s.vibroOn) }
+    var quiet by remember { mutableStateOf(s.quietOn) }
+    H("Звуки и демо")
+    PCard {
+        ToggleRow("Звук", snd, { snd = it; s.soundOn = it })
+        ToggleRow("Вибрация", vib, { vib = it; s.vibroOn = it })
+        ToggleRow("Тихие часы (без звука и вибрации)", quiet, { quiet = it; s.quietOn = it })
+        if (quiet) {
+            SField("С часа", { s.quietFrom.toString() }, { s.quietFrom = it.toIntOrNull()?.coerceIn(0, 23) ?: 22 }, KeyboardType.Number)
+            SField("До часа", { s.quietTo.toString() }, { s.quietTo = it.toIntOrNull()?.coerceIn(0, 23) ?: 8 }, KeyboardType.Number)
+        }
+        Muted("Почта проверяется раз в 15 минут: это самый частый интервал, который разрешает Android в фоне.", size = 11)
+    }
+    H("Проверка")
+    PBtn("Проверить звук и уведомление", { vm.demoNotify() })
+    PBtn("Проиграть все звуки", { vm.demoSounds() }, primary = false)
+    H("Демо-данные")
+    PCard {
+        Muted("Три выдуманных поставщика с ценами, чтобы посмотреть сравнение и главную. Письма им не уходят, адреса вида demo1@demo.invalid. Кнопка очистки удаляет только их.", size = 13)
+    }
+    PBtn("Загрузить демо-данные", { vm.demoLoad() })
+    PBtn("Очистить демо-данные", { vm.demoClear() }, primary = false)
+    if (vm.status.isNotBlank()) Muted(vm.status, size = 13)
+}
+
+@Composable
 fun AboutScreen(vm: AppVm) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -196,7 +225,7 @@ fun AboutScreen(vm: AppVm) {
     PCard {
         Body("Что нового", color = C.acc)
         Spacer(Modifier.height(4.dp))
-        Muted("• Автопоиск поставщиков с ценой и порогом опта с сайта\n• Сравнение: цены с сайтов и ответы поставщиков\n• Курс НБТ обновляется при запуске\n• Позиции можно добавлять и удалять\n• Тестовое письмо себе в настройках почты\n• Проверка почты раз в час с уведомлением", size = 13)
+        Muted("• Автопоиск поставщиков с ценой и порогом опта с сайта\n• Сравнение: цены с сайтов и ответы поставщиков\n• Курс НБТ обновляется при запуске\n• Позиции можно добавлять и удалять\n• Тестовое письмо себе в настройках почты\n• Проверка почты раз в 15 минут, звуки и тихие часы, кнопка демо", size = 13)
     }
     val crashFile = remember { java.io.File(ctx.filesDir, "crash.txt") }
     var crash by remember { mutableStateOf(if (crashFile.exists()) crashFile.readText() else "") }
@@ -271,6 +300,7 @@ fun AppRoot() {
                 "keys" -> KeysScreen(vm)
                 "rates" -> RatesScreen(vm)
                 "about" -> AboutScreen(vm)
+                "sounds" -> SoundsScreen(vm)
             }
             Spacer(Modifier.height(16.dp))
         }

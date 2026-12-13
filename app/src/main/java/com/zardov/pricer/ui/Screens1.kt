@@ -298,6 +298,7 @@ fun MoreScreen(vm: AppVm) {
         "Карточки ИП" to "ipcards",
         "Почта и рассылка" to "mail",
         "Курсы НБТ" to "rates",
+        "Звуки и демо" to "sounds",
         "Ключи" to "keys",
         "О приложении" to "about"
     ).forEach { (t, r) ->
