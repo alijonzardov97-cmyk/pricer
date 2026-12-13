@@ -125,7 +125,7 @@ fun HomeScreen(vm: AppVm) {
 @Composable
 fun SearchScreen(vm: AppVm) {
     val items by vm.items.collectAsState()
-    var query by remember { mutableStateOf("кабель оптом со склада") }
+    var query by remember { mutableStateOf("") }
     var pages by remember { mutableStateOf(1) }
     var menu by remember { mutableStateOf(false) }
     var filters by remember { mutableStateOf(false) }
