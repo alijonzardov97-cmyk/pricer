@@ -52,17 +52,17 @@ fun HomeScreen(vm: AppVm) {
     }
     vm.newVersion?.let { v ->
         PCard(onClick = { vm.go("about") }) {
-            Body("Доступно обновление $v", color = C.lime)
+            Body("Доступно обновление $v", color = C.acc)
             Muted("Нажмите, чтобы открыть «О приложении» и установить.")
         }
     }
     if (vm.testMode) PCard {
-        Chip("пробный режим", C.amber, C.amberBg)
+        Chip("пробный режим", C.acc, C.accBg)
         Spacer(Modifier.height(6.dp))
         Muted("Письма не отправляются. Выключается в «Ещё → Почта».")
     }
     if (doubt > 0) PCard(onClick = { vm.go("requests") }) {
-        Body("Нужно проверить цен: $doubt", color = C.amber)
+        Body("Нужно проверить цен: $doubt", color = C.bad)
         Muted("Неясные единицы или НДС. Откройте запросы и подтвердите вручную.")
     }
     val bests = groups.filter { it.best != null }.take(5)
@@ -125,12 +125,12 @@ fun SearchScreen(vm: AppVm) {
             if (c.itemKey.isNotBlank()) Muted("позиция: " + (items.firstOrNull { it.key == c.itemKey }?.name ?: c.itemKey), size = 12)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("опт: ${c.score}/6", if (c.score >= 3) C.lime else C.muted, if (c.score >= 3) C.limeBg else C.grayBg)
-                c.optMin?.let { Chip("от $it м", C.cyan, C.grayBg) }
+                Chip("опт: ${c.score}/6", if (c.score >= 3) C.acc else C.muted, if (c.score >= 3) C.accBg else C.grayBg)
+                c.optMin?.let { Chip("от $it м", C.soft, C.grayBg) }
             }
             Spacer(Modifier.height(4.dp))
             if (c.price != null) {
-                Num("на сайте: от " + money(vm, c.price), color = C.lime, size = 13)
+                Num("на сайте: от " + money(vm, c.price), color = C.acc, size = 13)
                 Muted("«" + c.priceNote + "» (может быть розничной)", size = 11)
             } else Muted("цена на сайте не найдена", size = 12)
             if (c.email.isBlank()) Muted("почта не найдена на сайте", size = 13)
@@ -162,11 +162,11 @@ fun CompareScreen(vm: AppVm) {
                 Spacer(Modifier.height(6.dp))
                 list.sortedBy { it.price }.forEachIndexed { i, o ->
                     Row(Modifier.fillMaxWidth().clickable { openUrl(cctx, o.url) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text2(o.name, Modifier.weight(0.38f), if (i == 0) C.lime else C.soft)
+                        Text2(o.name, Modifier.weight(0.38f), if (i == 0) C.good else C.soft)
                         Box(Modifier.weight(0.34f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(C.grayBg)) {
-                            Box(Modifier.fillMaxWidth((o.price / max).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(if (i == 0) C.lime else C.cyan))
+                            Box(Modifier.fillMaxWidth((o.price / max).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(if (i == 0) C.good else C.acc))
                         }
-                        Num(money(vm, o.price), Modifier.weight(0.28f), if (i == 0) C.lime else C.text, 12)
+                        Num(money(vm, o.price), Modifier.weight(0.28f), if (i == 0) C.good else C.text, 12)
                     }
                 }
                 Muted("Нажмите на строку, чтобы открыть сайт. Цены с сайта могут быть розничными.", size = 11)
@@ -198,12 +198,12 @@ fun CompareScreen(vm: AppVm) {
             g.offers.forEachIndexed { i, o ->
                 val isBest = o === g.best
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text2(o.row.supplierName, Modifier.weight(0.38f), if (isBest) C.lime else C.soft)
+                    Text2(o.row.supplierName, Modifier.weight(0.38f), if (isBest) C.good else C.soft)
                     Box(Modifier.weight(0.34f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(C.grayBg)) {
                         val frac = if (o.perM == null) 0f else (o.perM / max).toFloat().coerceIn(0.03f, 1f)
-                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(if (isBest) C.lime else if (o.perM == null) C.amber else C.cyan))
+                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(if (isBest) C.good else if (o.perM == null) C.bad else C.acc))
                     }
-                    Num(if (o.perM == null) "уточнить" else money(vm, o.perM), Modifier.weight(0.28f), if (isBest) C.lime else if (o.perM == null) C.amber else C.text, 12)
+                    Num(if (o.perM == null) "уточнить" else money(vm, o.perM), Modifier.weight(0.28f), if (isBest) C.good else if (o.perM == null) C.bad else C.text, 12)
                 }
             }
         }
@@ -247,9 +247,9 @@ fun SuppliersScreen(vm: AppVm) {
     sup.sortedByDescending { it.optScore }.forEach { s ->
         PCard {
             Body(s.name)
-            if (s.optScore >= 0) Chip("опт: ${s.optScore}/6", if (s.optScore >= 3) C.lime else C.muted, if (s.optScore >= 3) C.limeBg else C.grayBg)
+            if (s.optScore >= 0) Chip("опт: ${s.optScore}/6", if (s.optScore >= 3) C.acc else C.muted, if (s.optScore >= 3) C.accBg else C.grayBg)
             Muted(s.email + "  ·  " + if (s.country == "RU") "Россия" else "другая страна")
-            s.sitePrice?.let { Num("на сайте: от " + money(vm, it), color = C.lime, size = 13) }
+            s.sitePrice?.let { Num("на сайте: от " + money(vm, it), color = C.acc, size = 13) }
             if (s.site.isNotBlank()) {
                 val sc = androidx.compose.ui.platform.LocalContext.current
                 PBtn("Открыть сайт", { openUrl(sc, s.site) }, primary = false)
@@ -261,11 +261,11 @@ fun SuppliersScreen(vm: AppVm) {
 }
 
 fun statusRu(s: String): Pair<String, Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>> = when (s) {
-    "sent" -> "ждём ответа" to (C.cyan to C.grayBg)
-    "answered" -> "есть цены" to (C.lime to C.limeBg)
-    "needs_review" -> "проверить ответ" to (C.amber to C.amberBg)
+    "sent" -> "ждём ответа" to (C.acc to C.accBg)
+    "answered" -> "есть цены" to (C.good to C.goodBg)
+    "needs_review" -> "проверить ответ" to (C.bad to C.badBg)
     "planned" -> "отправляется" to (C.muted to C.grayBg)
-    else -> "ошибка" to (C.pink to C.pinkBg)
+    else -> "ошибка" to (C.bad to C.badBg)
 }
 
 @Composable
@@ -277,7 +277,7 @@ fun RequestsScreen(vm: AppVm) {
     H("Запросы")
     PCard {
         Line("Не отправлено поставщикам", "$unsent")
-        if (vm.testMode) Chip("пробный режим: письма не уходят", C.amber, C.amberBg)
+        if (vm.testMode) Chip("пробный режим: письма не уходят", C.acc, C.accBg)
         if (vm.sendLog.isNotBlank()) { Spacer(Modifier.height(6.dp)); Muted(vm.sendLog) }
         if (vm.status.isNotBlank()) { Spacer(Modifier.height(6.dp)); Muted(vm.status) }
     }
@@ -296,7 +296,7 @@ fun RequestsScreen(vm: AppVm) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(label, cols.first, cols.second)
                 if (r.quoteCount > 0) Chip("цен: ${r.quoteCount}", C.soft, C.grayBg)
-                if (r.doubtCount > 0) Chip("проверить: ${r.doubtCount}", C.amber, C.amberBg)
+                if (r.doubtCount > 0) Chip("проверить: ${r.doubtCount}", C.bad, C.badBg)
             }
         }
     }
@@ -311,7 +311,7 @@ fun RfqScreen(vm: AppVm, id: Long) {
         val ok = Calc.eligible(r) || r.confirmed
         PCard(onClick = { vm.go("answer", r.id) }) {
             Body(r.itemName)
-            Num(Fmt.num(r.perM) + " ₽/м", color = if (ok) C.text else C.amber)
+            Num(Fmt.num(r.perM) + " ₽/м", color = if (ok) C.text else C.bad)
             Muted(
                 when (r.vatStatus) {
                     VatStatus.WITH.name -> "с НДС ${r.vatRate.toInt()}%"

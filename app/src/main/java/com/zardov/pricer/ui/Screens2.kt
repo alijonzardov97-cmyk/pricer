@@ -57,7 +57,7 @@ fun IpCardsScreen(vm: AppVm) {
     var tax by remember { mutableStateOf(s.ipField("ru", "tax").ifBlank { "USN" }) }
     var sig by remember { mutableStateOf(s.signatureLevel) }
     H("Карточки ИП")
-    Body("Россия", color = C.cyan)
+    Body("Россия", color = C.acc)
     PCard {
         SField("Название (ИП Иванов И.И.)", { s.ipField("ru", "name") }, { s.setIpField("ru", "name", it) })
         SField("ИНН", { s.ipField("ru", "inn") }, { s.setIpField("ru", "inn", it) }, KeyboardType.Number)
@@ -69,7 +69,7 @@ fun IpCardsScreen(vm: AppVm) {
             tax = if (it == 1) "OSNO" else "USN"; s.setIpField("ru", "tax", tax)
         })
     }
-    Body("Таджикистан", color = C.cyan)
+    Body("Таджикистан", color = C.acc)
     PCard {
         SField("Название ИП", { s.ipField("tj", "name") }, { s.setIpField("tj", "name", it) })
         SField("ИНН", { s.ipField("tj", "inn") }, { s.setIpField("tj", "inn", it) }, KeyboardType.Number)
@@ -77,7 +77,7 @@ fun IpCardsScreen(vm: AppVm) {
         SField("Код банка", { s.ipField("tj", "bankCode") }, { s.setIpField("tj", "bankCode", it) })
         SField("SWIFT", { s.ipField("tj", "swift") }, { s.setIpField("tj", "swift", it) })
     }
-    Body("Что писать в подписи письма", color = C.cyan)
+    Body("Что писать в подписи письма", color = C.acc)
     Seg(listOf("Только имя", "ИНН и рег. №", "Всё"), sig, { sig = it; s.signatureLevel = it })
     Muted("Банковский счёт в первом письме не нужен: он нужен при заказе.")
 }
@@ -130,7 +130,7 @@ fun ItemsScreen(vm: AppVm) {
                     Body(it2.name)
                     Muted("${it2.qty} м")
                 }
-                Text("Удалить", color = C.pink, fontSize = 13.sp, modifier = Modifier.clickable { vm.deleteItem(it2.id) }.padding(8.dp))
+                Text("Удалить", color = C.bad, fontSize = 13.sp, modifier = Modifier.clickable { vm.deleteItem(it2.id) }.padding(8.dp))
             }
         }
     }
@@ -183,14 +183,14 @@ fun AboutScreen(vm: AppVm) {
     var busy by remember { mutableStateOf(false) }
     H("О приложении")
     PCard {
-        Body("Прайсер", size = 18, color = C.lime)
+        Body("Прайсер", size = 18, color = C.acc)
         Spacer(Modifier.height(4.dp))
         Line("Версия", BuildConfig.VERSION_NAME)
         Line("Сборка", "${BuildConfig.VERSION_CODE}")
         Line("Разработчик", "Zardov A.N", mono = false)
     }
     PCard {
-        Body("Что нового", color = C.cyan)
+        Body("Что нового", color = C.acc)
         Spacer(Modifier.height(4.dp))
         Muted("• Автопоиск поставщиков с ценой и порогом опта с сайта\n• Сравнение: цены с сайтов и ответы поставщиков\n• Курс НБТ обновляется при запуске\n• Позиции можно добавлять и удалять\n• Тестовое письмо себе в настройках почты\n• Проверка почты раз в час с уведомлением", size = 13)
     }
@@ -198,7 +198,7 @@ fun AboutScreen(vm: AppVm) {
     var crash by remember { mutableStateOf(if (crashFile.exists()) crashFile.readText() else "") }
     if (crash.isNotBlank()) {
         PCard {
-            Body("Последний сбой приложения", color = C.amber)
+            Body("Последний сбой приложения", color = C.bad)
             Muted(crash.take(1500), size = 11)
             PBtn("Поделиться текстом", {
                 val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -250,7 +250,7 @@ fun AppRoot() {
     val top = r.name in titles.keys
     Column(Modifier.fillMaxSize().background0().systemBarsPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)) {
-            if (!top) Text("‹ Назад", color = C.cyan, fontSize = 14.sp, modifier = Modifier.clickable { vm.back() }.padding(vertical = 6.dp))
+            if (!top) Text("‹ Назад", color = C.acc, fontSize = 14.sp, modifier = Modifier.clickable { vm.back() }.padding(vertical = 6.dp))
             when (r.name) {
                 "home" -> HomeScreen(vm)
                 "search" -> SearchScreen(vm)
@@ -270,11 +270,20 @@ fun AppRoot() {
             }
             Spacer(Modifier.height(16.dp))
         }
-        Row(Modifier.fillMaxWidth().background1().padding(vertical = 8.dp)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(C.line))
+        Row(Modifier.fillMaxWidth().background1().padding(top = 6.dp, bottom = 8.dp)) {
             titles.forEach { (k, t) ->
                 val on = (vm.stack.first().name == k)
-                Box(Modifier.weight(1f).clickable { vm.tab(k) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(t, color = if (on) C.lime else C.muted, fontSize = 13.sp)
+                val col = if (on) C.acc else C.muted
+                val icon = when (k) {
+                    "home" -> androidx.compose.material.icons.Icons.Filled.Home
+                    "search" -> androidx.compose.material.icons.Icons.Filled.Search
+                    "compare" -> IconBars
+                    else -> androidx.compose.material.icons.Icons.Filled.Menu
+                }
+                Column(Modifier.weight(1f).clickable { vm.tab(k) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Icon(icon, contentDescription = t, tint = col, modifier = Modifier.size(24.dp))
+                    Text(t, color = col, fontSize = 11.sp)
                 }
             }
         }

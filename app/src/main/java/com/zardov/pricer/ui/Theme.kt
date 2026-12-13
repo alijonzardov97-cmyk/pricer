@@ -37,6 +37,12 @@ object C {
     val amberBg = Color(0xFF3A2A10)
     val pinkBg = Color(0xFF3A1020)
     val grayBg = Color(0xFF262C33)
+    val acc = Color(0xFFFFB84D)
+    val accBg = Color(0xFF2E2108)
+    val good = Color(0xFF4ADE80)
+    val goodBg = Color(0xFF0E2A1A)
+    val bad = Color(0xFFFF6B6B)
+    val badBg = Color(0xFF2E1010)
 }
 
 val Mono = FontFamily.Monospace
@@ -45,7 +51,7 @@ val Mono = FontFamily.Monospace
 fun PricerTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = C.lime, onPrimary = C.bg, secondary = C.cyan,
+            primary = C.acc, onPrimary = C.bg, secondary = C.acc,
             background = C.bg, onBackground = C.text, surface = C.card, onSurface = C.text,
             outline = C.line, surfaceVariant = C.card, onSurfaceVariant = C.muted
         ),
@@ -105,13 +111,13 @@ fun Seg(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier:
             val shape = RoundedCornerShape(8.dp)
             Box(
                 Modifier.weight(1f).clip(shape)
-                    .background(if (on) C.limeBg else C.card)
-                    .border(BorderStroke(0.5.dp, if (on) C.lime else C.line), shape)
+                    .background(if (on) C.accBg else C.card)
+                    .border(BorderStroke(0.5.dp, if (on) C.acc else C.line), shape)
                     .clickable { onSelect(i) }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = if (on) C.lime else C.soft, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text(label, color = if (on) C.acc else C.soft, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -122,8 +128,8 @@ fun PBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, prima
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier.fillMaxWidth().padding(vertical = 4.dp).clip(shape)
-            .background(if (primary) C.lime else C.card)
-            .border(BorderStroke(0.5.dp, if (primary) C.lime else C.line), shape)
+            .background(if (primary) C.acc else C.card)
+            .border(BorderStroke(0.5.dp, if (primary) C.acc else C.line), shape)
             .clickable(onClick = onClick)
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center
@@ -145,9 +151,9 @@ fun PField(
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = C.lime, unfocusedBorderColor = C.line,
+            focusedBorderColor = C.acc, unfocusedBorderColor = C.line,
             focusedTextColor = C.text, unfocusedTextColor = C.text,
-            cursorColor = C.lime, focusedLabelColor = C.lime, unfocusedLabelColor = C.muted
+            cursorColor = C.acc, focusedLabelColor = C.acc, unfocusedLabelColor = C.muted
         ),
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)
     )
@@ -159,7 +165,7 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         Text(label, color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(
             checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = C.bg, checkedTrackColor = C.lime, uncheckedThumbColor = C.muted, uncheckedTrackColor = C.card)
+            colors = SwitchDefaults.colors(checkedThumbColor = C.bg, checkedTrackColor = C.acc, uncheckedThumbColor = C.muted, uncheckedTrackColor = C.card)
         )
     }
 }
